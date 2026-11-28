@@ -15,7 +15,7 @@ enum UIBuilder {
         container.addChild(shadow)
         let body = SKShapeNode(rectOf: size, cornerRadius: cornerRadius)
         body.fillColor = fill.withAlphaComponent(alpha)
-        body.strokeColor = UIColor.white.withAlphaComponent(0.14)
+        body.strokeColor = Palette.brass.withAlphaComponent(0.55)
         body.lineWidth = 1.5
         container.addChild(body)
         return container
@@ -127,6 +127,32 @@ final class HUDNode: SKNode {
         bossFill.anchorPoint = CGPoint(x: 0, y: 0.5)
         bossFill.position = CGPoint(x: -bossMaxWidth / 2, y: -2)
         bossBarGroup.addChild(bossFill)
+        // Skull marker at the left end of the boss bar
+        let skull = SKNode()
+        let skullHead = SKShapeNode(circleOfRadius: 10)
+        skullHead.fillColor = UIColor(hex: 0xE8E4DA)
+        skullHead.strokeColor = UIColor.black.withAlphaComponent(0.4)
+        skullHead.lineWidth = 1
+        skull.addChild(skullHead)
+        let jaw = SKShapeNode(rectOf: CGSize(width: 12, height: 7), cornerRadius: 2)
+        jaw.fillColor = UIColor(hex: 0xE8E4DA)
+        jaw.strokeColor = .clear
+        jaw.position = CGPoint(x: 0, y: -9)
+        skull.addChild(jaw)
+        for ex in [-4, 4] as [CGFloat] {
+            let eye = SKShapeNode(circleOfRadius: 2.6)
+            eye.fillColor = UIColor(hex: 0xE5484D)
+            eye.strokeColor = .clear
+            eye.position = CGPoint(x: ex, y: 1)
+            skull.addChild(eye)
+        }
+        let nose = SKShapeNode(circleOfRadius: 1.4)
+        nose.fillColor = UIColor.black.withAlphaComponent(0.6)
+        nose.strokeColor = .clear
+        nose.position = CGPoint(x: 0, y: -3)
+        skull.addChild(nose)
+        skull.position = CGPoint(x: -bossMaxWidth / 2 - 18, y: -2)
+        bossBarGroup.addChild(skull)
         bossBarGroup.position = CGPoint(x: size.width / 2, y: size.height - 96)
         bossBarGroup.isHidden = true
 

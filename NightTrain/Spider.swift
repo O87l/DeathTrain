@@ -36,6 +36,7 @@ final class SpiderNode: SKNode {
     private let body: SKSpriteNode
     private let barFill: SKSpriteNode
     private let barWidth: CGFloat
+    private var shadowNode: SKSpriteNode!
 
     init(kind: Kind, hp: Double, speed: CGFloat) {
         self.kind = kind
@@ -92,6 +93,34 @@ final class SpiderNode: SKNode {
                   legWidth: legWidth, wiggleDuration: wiggleDuration)
         addChild(body)
 
+        // Soft ground shadow under the body (the webber's stays hidden
+        // until it lands — see setShadowVisible)
+        let shadow = SKSpriteNode(texture: TextureFactory.softCircle())
+        shadow.color = .black
+        shadow.colorBlendFactor = 1.0
+        shadow.size = CGSize(width: bodySize.width * 0.95, height: 15)
+        shadow.position = CGPoint(x: 0, y: -bodySize.height / 2 + 4)
+        shadow.alpha = 0.30
+        shadow.zPosition = 0
+        addChild(shadow)
+        shadowNode = shadow
+        if kind == .webber { shadow.isHidden = true }
+
+        // Additive glow over the eye cluster, breathing slowly
+        let eyeGlow = SKSpriteNode(texture: TextureFactory.radialGlow(color: Palette.spiderEye, key: "spiderEye", size: 90))
+        eyeGlow.size = CGSize(width: bodySize.width * 0.42, height: bodySize.width * 0.42)
+        eyeGlow.position = CGPoint(x: bodySize.width * 0.13, y: 0)
+        eyeGlow.blendMode = .add
+        eyeGlow.alpha = 0.5
+        eyeGlow.zPosition = 3
+        addChild(eyeGlow)
+        let eyePulse = SKAction.sequence([
+            SKAction.fadeAlpha(to: 0.32, duration: 0.9),
+            SKAction.fadeAlpha(to: 0.55, duration: 0.9)
+        ])
+        eyePulse.timingMode = .easeInEaseOut
+        eyeGlow.run(SKAction.repeatForever(eyePulse))
+
         // Health bar (hidden while at full health)
         let barBG = SKSpriteNode(color: UIColor.black.withAlphaComponent(0.55),
                                  size: CGSize(width: barWidth + 4, height: 8))
@@ -126,22 +155,54 @@ final class SpiderNode: SKNode {
             leg.position = CGPoint(x: hipX * hipSpan, y: isGroundLeg ? -6 : 8)
             leg.zPosition = 1
             let reach: CGFloat = hipX < 0 ? -1 : 1   // legs splay front/back
-            let path = CGMutablePath()
-            path.move(to: CGPoint.zero)
+            // Two-segment leg: a thick upper segment rising to a knee joint,
+            // then a thinner lower segment down (or up) to the foot.
+            let knee: CGPoint
+            let foot: CGPoint
             if isGroundLeg {
-                path.addLine(to: CGPoint(x: reach * 14 * legScale, y: -22 * legScale))
-                path.addLine(to: CGPoint(x: reach * 26 * legScale, y: -38 * legScale))
+                knee = CGPoint(x: reach * 15 * legScale, y: -10 * legScale)
+                foot = CGPoint(x: reach * 27 * legScale, y: -38 * legScale)
             } else {
-                path.addLine(to: CGPoint(x: reach * 12 * legScale, y: 18 * legScale))
-                path.addLine(to: CGPoint(x: reach * 24 * legScale, y: 26 * legScale))
+                knee = CGPoint(x: reach * 13 * legScale, y: 24 * legScale)
+                foot = CGPoint(x: reach * 25 * legScale, y: 30 * legScale)
             }
-            let shape = SKShapeNode(path: path)
-            shape.strokeColor = Palette.spiderDark
-            shape.lineWidth = legWidth
-            shape.lineCap = .round
-            shape.lineJoin = .round
-            shape.fillColor = .clear
-            leg.addChild(shape)
+            let upperPath = CGMutablePath()
+            upperPath.move(to: CGPoint.zero)
+            upperPath.addLine(to: knee)
+            let upper = SKShapeNode(path: upperPath)
+            upper.strokeColor = Palette.spiderDark
+            upper.lineWidth = legWidth
+            upper.lineCap = .round
+            upper.fillColor = .clear
+            leg.addChild(upper)
+            let lowerPath = CGMutablePath()
+            lowerPath.move(to: knee)
+            lowerPath.addLine(to: foot)
+            let lower = SKShapeNode(path: lowerPath)
+            lower.strokeColor = Palette.spiderDark
+            lower.lineWidth = max(2, legWidth * 0.55)
+            lower.lineCap = .round
+            lower.fillColor = .clear
+            leg.addChild(lower)
+            // Knee joint dot
+            let joint = SKShapeNode(circleOfRadius: legWidth * 0.62)
+            joint.fillColor = Palette.spiderDark
+            joint.strokeColor = .clear
+            joint.position = knee
+            leg.addChild(joint)
+            // Hair ticks bristling along the upper segment
+            for t in [0.35, 0.6, 0.85] as [CGFloat] {
+                let base = CGPoint(x: knee.x * t, y: knee.y * t)
+                let tickPath = CGMutablePath()
+                tickPath.move(to: base)
+                tickPath.addLine(to: CGPoint(x: base.x - 3.5, y: base.y + (isGroundLeg ? -4.5 : 4.5)))
+                let tick = SKShapeNode(path: tickPath)
+                tick.strokeColor = Palette.spiderDark
+                tick.lineWidth = 1.4
+                tick.lineCap = .round
+                tick.fillColor = .clear
+                leg.addChild(tick)
+            }
             addChild(leg)
             // Wiggle: alternating phase per leg, like a real crawl.
             let amp: CGFloat = index % 2 == 0 ? 0.16 : -0.16
@@ -154,7 +215,12 @@ final class SpiderNode: SKNode {
         }
     }
 
-    /// Applies damage, updates the health bar, flashes the body.
+    /// Shows the ground shadow once a webber has landed.
+    func setShadowVisible(_ visible: Bool) {
+        shadowNode.isHidden = !visible
+    }
+
+    /// Applies damage, updates the health bar, flashes the body white.
     /// Returns true when the spider dies.
     @discardableResult
     func takeDamage(_ amount: Double) -> Bool {
@@ -167,8 +233,8 @@ final class SpiderNode: SKNode {
         barFill.isHidden = fraction >= 1.0
         body.removeAction(forKey: "flash")
         let flash = SKAction.sequence([
-            SKAction.colorize(with: UIColor(hex: 0xFF6B5E), colorBlendFactor: 0.65, duration: 0.04),
-            SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.12)
+            SKAction.colorize(with: .white, colorBlendFactor: 0.85, duration: 0.03),
+            SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.13)
         ])
         body.run(flash, withKey: "flash")
         return hp <= 0

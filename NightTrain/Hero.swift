@@ -10,6 +10,7 @@ final class HeroNode: SKNode {
     private let body: SKSpriteNode
     private let gunGroup = SKNode()
     private let muzzleTip = SKNode()
+    private var glint: SKSpriteNode!
     private var bobPhase: CGFloat = 0
     private var nameBackground: SKShapeNode?
     private var nameLabel: SKLabelNode?
@@ -29,13 +30,24 @@ final class HeroNode: SKNode {
 
         addChild(body)
 
-        // --- Rifle (points +x by default) ---
+        // Soft drop shadow on the wagon deck
+        let shadow = SKSpriteNode(texture: TextureFactory.softCircle())
+        shadow.color = .black
+        shadow.colorBlendFactor = 1.0
+        shadow.size = CGSize(width: 84, height: 15)
+        shadow.position = CGPoint(x: 0, y: -HeroNode.displayHeight / 2 + 3)
+        shadow.alpha = 0.30
+        shadow.zPosition = -1
+        addChild(shadow)
+
+        // --- Rifle (points +x by default): wood stock, metal barrel,
+        // brass band, tiny rear sight ---
         gunGroup.position = CGPoint(x: 26, y: -8)
-        let stock = SKShapeNode(rectOf: CGSize(width: 26, height: 9), cornerRadius: 3)
+        let stock = SKShapeNode(rectOf: CGSize(width: 30, height: 9), cornerRadius: 3)
         stock.fillColor = Palette.woodMid
         stock.strokeColor = Palette.woodDark
         stock.lineWidth = 1
-        stock.position = CGPoint(x: 2, y: -2)
+        stock.position = CGPoint(x: 0, y: -2)
         stock.zRotation = -0.10
         gunGroup.addChild(stock)
         let barrel = SKShapeNode(rectOf: CGSize(width: 46, height: 5), cornerRadius: 2)
@@ -44,6 +56,16 @@ final class HeroNode: SKNode {
         barrel.lineWidth = 1
         barrel.position = CGPoint(x: 34, y: 1)
         gunGroup.addChild(barrel)
+        let bandRing = SKShapeNode(rectOf: CGSize(width: 5, height: 7), cornerRadius: 1)
+        bandRing.fillColor = Palette.brass
+        bandRing.strokeColor = .clear
+        bandRing.position = CGPoint(x: 22, y: 1)
+        gunGroup.addChild(bandRing)
+        let sight = SKShapeNode(rectOf: CGSize(width: 4, height: 7), cornerRadius: 1)
+        sight.fillColor = Palette.ironDark
+        sight.strokeColor = .clear
+        sight.position = CGPoint(x: 48, y: 6)
+        gunGroup.addChild(sight)
         let grip = SKShapeNode(rectOf: CGSize(width: 7, height: 12), cornerRadius: 2)
         grip.fillColor = Palette.woodDark
         grip.strokeColor = Palette.woodDark
@@ -51,6 +73,14 @@ final class HeroNode: SKNode {
         gunGroup.addChild(grip)
         muzzleTip.position = CGPoint(x: 58, y: 1)
         gunGroup.addChild(muzzleTip)
+        // Aim glint: a tiny spark that flashes at the muzzle on every shot
+        let glintSprite = SKSpriteNode(texture: TextureFactory.spark())
+        glintSprite.size = CGSize(width: 16, height: 16)
+        glintSprite.blendMode = .add
+        glintSprite.alpha = 0
+        glintSprite.zPosition = 4
+        muzzleTip.addChild(glintSprite)
+        glint = glintSprite
         gunGroup.zPosition = 3
         addChild(gunGroup)
 
@@ -117,5 +147,10 @@ final class HeroNode: SKNode {
             SKAction.scaleX(to: 1.0, y: 1.0, duration: 0.10)
         ])
         body.run(squash, withKey: "squash")
+        glint.removeAllActions()
+        glint.run(SKAction.sequence([
+            SKAction.fadeAlpha(to: 0.9, duration: 0.02),
+            SKAction.fadeOut(withDuration: 0.09)
+        ]))
     }
 }

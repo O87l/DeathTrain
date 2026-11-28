@@ -50,22 +50,40 @@ final class BossNode: SKNode {
             leg.position = CGPoint(x: hipX, y: isGroundLeg ? -40 : 30)
             leg.zPosition = 1
             let reach: CGFloat = hipX < 0 ? -1 : 1
-            let path = CGMutablePath()
-            path.move(to: CGPoint.zero)
+            // Two-segment METAL leg: thick iron upper, thinner lower, brass joint
+            let knee: CGPoint
+            let foot: CGPoint
             if isGroundLeg {
-                path.addLine(to: CGPoint(x: reach * 55, y: -80))
-                path.addLine(to: CGPoint(x: reach * 95, y: -128))
+                knee = CGPoint(x: reach * 58, y: -62)
+                foot = CGPoint(x: reach * 98, y: -128)
             } else {
-                path.addLine(to: CGPoint(x: reach * 45, y: 60))
-                path.addLine(to: CGPoint(x: reach * 80, y: 88))
+                knee = CGPoint(x: reach * 48, y: 74)
+                foot = CGPoint(x: reach * 82, y: 92)
             }
-            let shape = SKShapeNode(path: path)
-            shape.strokeColor = Palette.spiderDark
-            shape.lineWidth = 13
-            shape.lineCap = .round
-            shape.lineJoin = .round
-            shape.fillColor = .clear
-            leg.addChild(shape)
+            let upperPath = CGMutablePath()
+            upperPath.move(to: CGPoint.zero)
+            upperPath.addLine(to: knee)
+            let upper = SKShapeNode(path: upperPath)
+            upper.strokeColor = Palette.ironDark
+            upper.lineWidth = 13
+            upper.lineCap = .round
+            upper.fillColor = .clear
+            leg.addChild(upper)
+            let lowerPath = CGMutablePath()
+            lowerPath.move(to: knee)
+            lowerPath.addLine(to: foot)
+            let lower = SKShapeNode(path: lowerPath)
+            lower.strokeColor = Palette.spiderDark
+            lower.lineWidth = 8
+            lower.lineCap = .round
+            lower.fillColor = .clear
+            leg.addChild(lower)
+            let joint = SKShapeNode(circleOfRadius: 7)
+            joint.fillColor = Palette.brass
+            joint.strokeColor = Palette.brassLight
+            joint.lineWidth = 1.5
+            joint.position = knee
+            leg.addChild(joint)
             addChild(leg)
             let amp: CGFloat = index % 2 == 0 ? 0.07 : -0.07
             let wiggle = SKAction.sequence([
@@ -106,7 +124,7 @@ final class BossNode: SKNode {
         steam.position = CGPoint(x: -78, y: 102)
         steam.zPosition = 9
         steam.particleTexture = TextureFactory.softCircle()
-        steam.particleColor = UIColor(hex: 0x8A8FA0)
+        steam.particleColor = UIColor(hex: 0x3E434E)
         steam.particleColorBlendFactor = 1.0
         steam.particleBirthRate = 9
         steam.particleLifetime = 1.3
@@ -118,19 +136,19 @@ final class BossNode: SKNode {
         steam.particleScale = 0.4
         steam.particleScaleRange = 0.15
         steam.particleScaleSpeed = 0.5
-        steam.particleAlpha = 0.45
+        steam.particleAlpha = 0.55
         steam.particleAlphaSpeed = -0.4
         steam.xAcceleration = -40
         addChild(steam)
     }
 
-    /// Applies damage and flashes the body. Returns true when the boss dies.
+    /// Applies damage and flashes the body white. Returns true when the boss dies.
     @discardableResult
     func takeDamage(_ amount: Double) -> Bool {
         hp -= amount
         body.removeAction(forKey: "flash")
         let flash = SKAction.sequence([
-            SKAction.colorize(with: UIColor(hex: 0xFF6B5E), colorBlendFactor: 0.5, duration: 0.04),
+            SKAction.colorize(with: .white, colorBlendFactor: 0.8, duration: 0.03),
             SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.14)
         ])
         body.run(flash, withKey: "flash")

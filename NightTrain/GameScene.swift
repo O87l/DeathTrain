@@ -126,6 +126,20 @@ final class GameScene: SKScene {
         upgradePanel = UpgradePanel(size: size)
         addChild(upgradePanel)
 
+        // Atmosphere overlays: a moonlight wash from the top and a vignette,
+        // above the world but below the HUD and panels
+        let topLight = SKSpriteNode(texture: TextureFactory.topLight(size: size))
+        topLight.size = size
+        topLight.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        topLight.blendMode = .add
+        topLight.zPosition = 88
+        addChild(topLight)
+        let vignette = SKSpriteNode(texture: TextureFactory.vignette(size: size))
+        vignette.size = size
+        vignette.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        vignette.zPosition = 90
+        addChild(vignette)
+
         registerAppStateObservers()
         startWave(1)
     }
@@ -440,6 +454,7 @@ extension GameScene {
                     spider.position.y = GameScene.spiderGroundY
                     spider.biteX = min(786, max(170, spider.position.x))
                     spider.state = .crawling
+                    spider.setShadowVisible(true)
                 }
             case .crawling:
                 if spider.kind == .spitter && spider.position.x <= spider.stopX {
@@ -599,6 +614,13 @@ extension GameScene {
         node.zRotation = angle
         node.zPosition = 20
         node.blendMode = .add
+        // Additive glow halo around the tracer
+        let glow = SKSpriteNode(texture: TextureFactory.radialGlow(color: UIColor(hex: 0xFFC46B), key: "warm"))
+        glow.size = CGSize(width: 30, height: 30)
+        glow.blendMode = .add
+        glow.alpha = 0.65
+        glow.zPosition = -1
+        node.addChild(glow)
         worldNode.addChild(node)
         let speed: CGFloat = 950
         bullets.append(Bullet(node: node,
@@ -665,6 +687,7 @@ extension GameScene {
         spiders.removeAll { $0 === spider }
         removeWebLine(for: spider)
         Effects.deathPuff(at: spider.position, in: worldNode)
+        Effects.soulWisps(at: spider.position, in: worldNode)
         AudioEngine.shared.death()
         dropGem(at: spider.position, value: spider.gemValue)
         spider.removeFromParent()
@@ -673,6 +696,7 @@ extension GameScene {
     private func killBoss() {
         guard let boss = boss else { return }
         Effects.explosion(at: boss.position, in: worldNode)
+        Effects.soulWisps(at: boss.position, in: worldNode)
         AudioEngine.shared.death()
         shake(magnitude: 9, duration: 0.5)
         dropGem(at: boss.position, value: 60)
@@ -689,6 +713,7 @@ extension GameScene {
         gem.position = position
         gem.zPosition = 300
         addChild(gem)
+        Effects.attachSparkleTrail(to: gem)
         let target = hud.gemTargetPoint
         let pop = SKAction.moveBy(x: 0, y: 26, duration: 0.16)
         pop.timingMode = .easeOut
