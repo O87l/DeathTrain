@@ -2,17 +2,25 @@ import SpriteKit
 import UIKit
 
 /// Death Train — main game scene.
-/// Side-view train defense: four fuzzy heroes ride the wagon and shoot spiders
-/// (ground crawlers + web droppers) before they bite the train apart.
-/// Every 5th wave the Death Spider boss arrives. Collisions are manual
-/// distance checks (no physics engine) to keep behavior predictable.
+/// Side-view train defense: 1–4 fuzzy heroes ride the wagon and shoot spiders
+/// (five types: crawlers, speeders, webbers, tanks, spitters) before they bite
+/// or spit the train apart. Three stages of five waves each; the Death Spider
+/// boss closes every stage. Collisions are manual distance checks (no physics
+/// engine) to keep behavior predictable.
 final class GameScene: SKScene {
 
     // Set by ContentView before presentation
-    var playerColor: HeroColor = .dustyBlue
+    /// Fur color per hero slot; slot 0 is the player. Count = team size (1–4).
+    var teamColors: [HeroColor] = [.dustyBlue]
+    /// The player's display name ("" → the hero is tagged "YOU").
+    var playerName: String = ""
+    /// The stage this run starts on.
+    var stage: GameStage = .pineForest
+    /// Called once when a stage's boss falls (ContentView persists the unlock).
+    var onStageCleared: ((GameStage) -> Void)?
     var onExitToMenu: (() -> Void)?
 
-    private enum Phase { case fighting, intermission, gameOver }
+    private enum Phase { case fighting, intermission, stageClear, victory, gameOver }
     private var phase: Phase = .fighting
     private var isGamePaused = false
     private var didSetup = false
@@ -44,12 +52,29 @@ final class GameScene: SKScene {
     private var boss: BossNode?
     private var webLines: [(spider: SpiderNode, line: SKShapeNode)] = []
 
+    /// A venom blob in flight, lobbed by a spitter toward a point on the train.
+    private struct VenomBlob {
+        var node: SKSpriteNode
+        var velocity: CGVector
+        var targetX: CGFloat
+    }
+    private var venomBlobs: [VenomBlob] = []
+
     private var spidersToSpawn = 0
     private var spawnTimer: Double = 0
     private var spawnInterval: Double = 1.2
     private var waveSpiderHP: Double = 20
     private var waveSpiderSpeed: CGFloat = 36
-    private var webFraction: Double = 0.15
+    /// True after Stage 3 is cleared and the player chose to keep riding.
+    private var endlessMode = false
+
+    /// Continuous difficulty index across stages: stage 1 waves are 1–5,
+    /// stage 2 waves 6–10, stage 3 waves 11–15, endless keeps counting up.
+    private var difficultyWave: Int { stage.rawValue * 5 + wave }
+    /// Mild team-size balancing so Solo stays fair (fewer heroes = softer spiders).
+    private var teamHPFactor: Double { [0.80, 0.92, 1.0, 1.06][min(3, max(0, heroes.count - 1))] }
+    private var teamSpeedFactor: CGFloat { [0.90, 0.95, 1.0, 1.0][min(3, max(0, heroes.count - 1))] }
+    private var teamCountFactor: Double { [0.85, 0.93, 1.0, 1.05][min(3, max(0, heroes.count - 1))] }
 
     private var isTouching = false
     private var touchPoint = CGPoint.zero
@@ -73,8 +98,8 @@ final class GameScene: SKScene {
         guard !didSetup else { return }
         didSetup = true
 
-        backgroundColor = Palette.nightTop
-        background = ParallaxBackground(size: size)
+        backgroundColor = StageTheme.theme(for: stage).skyTop
+        background = ParallaxBackground(size: size, stage: stage)
         background.zPosition = -10
         addChild(background)
         addChild(worldNode)
@@ -96,20 +121,24 @@ final class GameScene: SKScene {
     }
 
     private func buildHeroes() {
-        // Player takes the front slot of the wagon; helpers fill the rest with
-        // the other pastel colors (never the player's own color).
-        let others = HeroColor.allCases.filter { $0 != playerColor }
-        let slotX = TrainNode.heroSlotsX
-        let assignments: [(color: HeroColor, x: CGFloat, isPlayer: Bool)] = [
-            (playerColor, slotX[3], true),
-            (others[0], slotX[2], false),
-            (others[1], slotX[1], false),
-            (others[2], slotX[0], false)
-        ]
-        for assignment in assignments {
-            let hero = HeroNode(fur: assignment.color, isPlayer: assignment.isPlayer)
-            hero.position = CGPoint(x: assignment.x, y: TrainNode.deckY + 55)
+        // Team of 1–4: heroes stand evenly spaced across the wagon deck.
+        // The player always takes the front slot (right, nearest the engine);
+        // AI helpers fill the remaining slots leftward, in slot order.
+        let colors = teamColors.isEmpty ? [HeroColor.dustyBlue] : Array(teamColors.prefix(4))
+        let count = colors.count
+        let left: CGFloat = 168, right: CGFloat = 456
+        let slotX: [CGFloat] = (0..<count).map { i in
+            count == 1 ? 312 : left + (right - left) * CGFloat(i) / CGFloat(count - 1)
+        }
+        for i in 0..<count {
+            let isPlayer = i == 0
+            let x = isPlayer ? slotX[count - 1] : slotX[count - 2 - (i - 1)]
+            let hero = HeroNode(fur: colors[i], isPlayer: isPlayer)
+            hero.position = CGPoint(x: x, y: TrainNode.deckY + 55)
             hero.zPosition = 4
+            if isPlayer {
+                hero.showName(playerName.isEmpty ? "YOU" : playerName)
+            }
             worldNode.addChild(hero)
             heroes.append(hero)
         }
@@ -137,25 +166,25 @@ final class GameScene: SKScene {
 
     private func startWave(_ n: Int) {
         wave = n
-        hud.setWave(n)
+        hud.setStageWave(stage: stage.rawValue + 1, wave: n)
         phase = .fighting
+        let diff = difficultyWave
         let isBossWave = n % 5 == 0
         if isBossWave {
             spawnBoss()
-            spidersToSpawn = 3 + n / 2
+            spidersToSpawn = 3 + diff / 2
         } else {
-            spidersToSpawn = 6 + 2 * n
+            spidersToSpawn = Int((Double(6 + 2 * diff) * teamCountFactor).rounded())
         }
-        waveSpiderHP = 20 * (1 + 0.22 * Double(n - 1)) + Double(n) * 2
-        waveSpiderSpeed = min(68, 34 + CGFloat(n) * 1.6)
-        webFraction = min(0.45, 0.12 + Double(n) * 0.03)
-        spawnInterval = max(0.55, 1.35 - Double(n) * 0.06)
+        waveSpiderHP = (20 * (1 + 0.22 * Double(diff - 1)) + Double(diff) * 2) * teamHPFactor
+        waveSpiderSpeed = min(72, 34 + CGFloat(diff) * 1.6) * teamSpeedFactor
+        spawnInterval = max(0.5, 1.35 - Double(diff) * 0.05)
         spawnTimer = 0.6
         showWaveBanner(boss: isBossWave)
     }
 
     private func spawnBoss() {
-        let b = BossNode(hp: 850 + Double(wave) * 130)
+        let b = BossNode(hp: 850 + Double(difficultyWave) * 130)
         b.position = CGPoint(x: 1580, y: 336)
         b.zPosition = 5
         worldNode.addChild(b)
@@ -164,13 +193,39 @@ final class GameScene: SKScene {
         hud.setBossHP(fraction: 1)
     }
 
+    /// Weighted type pick; stronger types unlock as the run progresses.
+    private func pickSpiderKind() -> SpiderNode.Kind {
+        let diff = difficultyWave
+        var weights: [(SpiderNode.Kind, Double)] = [(.crawler, 5.0), (.webber, 1.6)]
+        if diff >= 2 { weights.append((.speeder, 2.2)) }
+        if diff >= 3 { weights.append((.spitter, 1.5)) }
+        if diff >= 4 { weights.append((.tank, 1.1)) }
+        let total = weights.reduce(0) { $0 + $1.1 }
+        var roll = Double.random(in: 0..<total)
+        for (kind, weight) in weights {
+            roll -= weight
+            if roll <= 0 { return kind }
+        }
+        return .crawler
+    }
+
     private func spawnSpider() {
-        let hp = waveSpiderHP * Double.random(in: 0.9...1.15)
-        if Double.random(in: 0..<1) < webFraction {
-            let spider = SpiderNode(kind: .web, hp: hp, speed: waveSpiderSpeed)
+        let kind = pickSpiderKind()
+        let hpScale: Double
+        let speedScale: CGFloat
+        switch kind {
+        case .tank:    hpScale = 6.0; speedScale = 0.45
+        case .speeder: hpScale = 0.45; speedScale = 1.9
+        case .spitter: hpScale = 1.3; speedScale = 0.8
+        case .crawler, .webber: hpScale = 1.0; speedScale = 1.0
+        }
+        let hp = waveSpiderHP * hpScale * Double.random(in: 0.9...1.15)
+        let spider = SpiderNode(kind: kind, hp: hp,
+                                speed: waveSpiderSpeed * speedScale * CGFloat.random(in: 0.92...1.08))
+        spider.zPosition = 5
+        switch kind {
+        case .webber:
             spider.position = CGPoint(x: CGFloat.random(in: 860...1260), y: 800)
-            spider.gemValue = 2
-            spider.zPosition = 5
             worldNode.addChild(spider)
             spiders.append(spider)
             let line = SKShapeNode()
@@ -180,19 +235,23 @@ final class GameScene: SKScene {
             worldNode.addChild(line)
             webLines.append((spider, line))
             updateWebLine(for: spider)
-        } else {
-            let spider = SpiderNode(kind: .ground, hp: hp,
-                                    speed: waveSpiderSpeed * CGFloat.random(in: 0.9...1.15))
+        case .spitter:
             spider.position = CGPoint(x: 1420 + CGFloat.random(in: 0...120), y: GameScene.spiderGroundY)
-            spider.gemValue = Int.random(in: 0...10) < 6 ? 1 : 2
-            spider.zPosition = 5
+            spider.stopX = CGFloat.random(in: 985...1090)
+            worldNode.addChild(spider)
+            spiders.append(spider)
+        case .crawler, .speeder, .tank:
+            spider.position = CGPoint(x: 1420 + CGFloat.random(in: 0...120), y: GameScene.spiderGroundY)
+            if kind == .crawler {
+                spider.gemValue = Int.random(in: 0...10) < 6 ? 1 : 2
+            }
             worldNode.addChild(spider)
             spiders.append(spider)
         }
     }
 
     private func spawnMinion(from boss: BossNode) {
-        let spider = SpiderNode(kind: .ground, hp: waveSpiderHP * 0.8, speed: waveSpiderSpeed + 6)
+        let spider = SpiderNode(kind: .crawler, hp: waveSpiderHP * 0.8, speed: waveSpiderSpeed + 6)
         spider.position = CGPoint(x: boss.position.x - 130, y: GameScene.spiderGroundY)
         spider.gemValue = 1
         spider.zPosition = 5
@@ -222,7 +281,7 @@ final class GameScene: SKScene {
         let title = UIBuilder.label(isBoss ? "☠ WAVE \(wave) ☠" : "WAVE \(wave)", size: 54,
                                     color: isBoss ? UIColor(hex: 0xFF9A8A) : UIColor(hex: 0xEAF1FF))
         banner.addChild(title)
-        let sub = UIBuilder.label(isBoss ? "The Death Spider approaches…" : "Defend the train!",
+        let sub = UIBuilder.label(isBoss ? "The Death Spider approaches…" : "\(stage.displayName) — defend the train!",
                                   size: 22, color: UIColor(hex: 0x9FB4D8), bold: false)
         sub.position = CGPoint(x: 0, y: -46)
         banner.addChild(sub)
@@ -243,12 +302,15 @@ final class GameScene: SKScene {
         guard let touch = touches.first else { return }
         let point = touch.location(in: self)
 
-        if isGamePaused || phase == .gameOver {
-            if let name = findButtonName(at: point, names: ["btn_resume", "btn_restart", "btn_menu"]) {
+        if isGamePaused || phase == .gameOver || phase == .stageClear || phase == .victory {
+            if let name = findButtonName(at: point, names: ["btn_resume", "btn_restart", "btn_menu",
+                                                            "btn_next_stage", "btn_endless"]) {
                 switch name {
                 case "btn_resume": resumeGame()
                 case "btn_restart": restartGame()
                 case "btn_menu": onExitToMenu?()
+                case "btn_next_stage": nextStage()
+                case "btn_endless": startEndless()
                 default: break
                 }
             }
@@ -327,6 +389,7 @@ extension GameScene {
         updateSpawning(dt: dt)
         updateSpiders(dt: dt, fdt: fdt)
         updateBoss(dt: dt)
+        updateVenom(dt: dt, fdt: fdt)
         updateFiring(dt: dt)
         updateBullets(dt: dt, fdt: fdt)
 
@@ -367,14 +430,29 @@ extension GameScene {
                     spider.state = .crawling
                 }
             case .crawling:
-                if spider.position.x > spider.biteX + 1 {
+                if spider.kind == .spitter && spider.position.x <= spider.stopX {
+                    spider.state = .ranged
+                } else if spider.position.x > spider.biteX + 1 {
                     spider.position.x -= spider.moveSpeed * fdt
+                    if spider.kind == .speeder {
+                        // Weave up and down while charging in
+                        spider.zigzagPhase += dt * 9
+                        spider.position.y = GameScene.spiderGroundY + CGFloat(sin(spider.zigzagPhase)) * 9
+                    }
                     if spider.position.x <= spider.biteX {
                         spider.position.x = spider.biteX
+                        spider.position.y = GameScene.spiderGroundY
                         spider.state = .biting
                     }
                 } else {
                     spider.state = .biting
+                }
+            case .ranged:
+                // Spitter holds its ground and lobs venom at the train.
+                spider.spitTimer += dt
+                if spider.spitTimer >= 2.3 {
+                    spider.spitTimer = 0
+                    lobVenom(from: spider)
                 }
             case .biting:
                 spider.biteTimer += dt
@@ -398,6 +476,43 @@ extension GameScene {
             }
         }
         hud.setBossHP(fraction: boss.hpFraction)
+    }
+
+    // MARK: Venom (spitter projectiles)
+
+    /// Lobs a venom blob from the spitter toward a point on the train.
+    /// Flight time is fixed; the arc is solved so the blob lands on target —
+    /// unless a bullet shoots it down first.
+    private func lobVenom(from spider: SpiderNode) {
+        let node = SKSpriteNode(texture: TextureFactory.venom())
+        node.size = CGSize(width: 26, height: 26)
+        node.position = CGPoint(x: spider.position.x - 34, y: spider.position.y + 28)
+        node.zPosition = 18
+        worldNode.addChild(node)
+        let targetX = CGFloat.random(in: 240...740)
+        let flightTime: CGFloat = 0.95
+        let gravity: CGFloat = 620
+        let vx = (targetX - node.position.x) / flightTime
+        let vy = (315 - node.position.y) / flightTime + 0.5 * gravity * flightTime
+        venomBlobs.append(VenomBlob(node: node, velocity: CGVector(dx: vx, dy: vy), targetX: targetX))
+    }
+
+    private func updateVenom(dt: Double, fdt: CGFloat) {
+        guard !venomBlobs.isEmpty else { return }
+        var kept: [VenomBlob] = []
+        for var blob in venomBlobs {
+            blob.velocity.dy -= 620 * fdt
+            blob.node.position.x += blob.velocity.dx * fdt
+            blob.node.position.y += blob.velocity.dy * fdt
+            if blob.node.position.x <= blob.targetX || blob.node.position.y <= 200 {
+                Effects.venomSplash(at: blob.node.position, in: worldNode)
+                damageTrain(6)
+                blob.node.removeFromParent()
+            } else {
+                kept.append(blob)
+            }
+        }
+        venomBlobs = kept
     }
 
     // MARK: Firing
@@ -494,6 +609,18 @@ extension GameScene {
                 if boss.takeDamage(bullet.damage) { bossDied = true }
             }
             if !consumed {
+                // Venom blobs can be shot down mid-flight.
+                for (index, blob) in venomBlobs.enumerated() {
+                    if pos.distance(to: blob.node.position) < 20 {
+                        consumed = true
+                        Effects.venomSplash(at: blob.node.position, in: worldNode)
+                        blob.node.removeFromParent()
+                        venomBlobs.remove(at: index)
+                        break
+                    }
+                }
+            }
+            if !consumed {
                 for spider in spiders {
                     if pos.distance(to: spider.position) < spider.radius {
                         consumed = true
@@ -571,10 +698,77 @@ extension GameScene {
     // MARK: Wave flow
 
     private func waveCleared() {
+        let clearedBossWave = wave % 5 == 0
+        if clearedBossWave && !endlessMode {
+            // Stage boss down: bonus gems, unlock the next stage, show the
+            // stage-clear (or victory) panel instead of the upgrade panel.
+            gems += 25
+            hud.setGems(gems)
+            onStageCleared?(stage)
+            if stage == .hauntedHollow {
+                phase = .victory
+                showOverlay(title: "🏆 VICTORY!",
+                            titleColor: UIColor(hex: 0xFFE9A8),
+                            info: "All 3 stages cleared — the night is yours!",
+                            buttons: [("▶  ENDLESS MODE", "btn_endless", UIColor(hex: 0x2E7D5B)),
+                                      ("MENU", "btn_menu", UIColor(hex: 0x3A4A66))])
+            } else {
+                phase = .stageClear
+                let next = GameStage(rawValue: stage.rawValue + 1)!
+                showOverlay(title: "STAGE CLEAR!",
+                            titleColor: UIColor(hex: 0xFFE9A8),
+                            info: "\(stage.displayName) complete — \(next.displayName) unlocked!",
+                            buttons: [("▶  NEXT STAGE", "btn_next_stage", UIColor(hex: 0x2E7D5B)),
+                                      ("MENU", "btn_menu", UIColor(hex: 0x3A4A66))])
+            }
+            return
+        }
         phase = .intermission
         gems += 5 + wave
         hud.setGems(gems)
         upgradePanel.show(stats: stats, gems: gems)
+    }
+
+    /// Advances to the next stage: fresh themed background, full repair,
+    /// same heroes / upgrades / gems — the run rolls on.
+    private func nextStage() {
+        guard let next = GameStage(rawValue: stage.rawValue + 1) else { return }
+        stage = next
+        overlayNode?.removeFromParent()
+        overlayNode = nil
+        clearField()
+        trainHP = stats.maxTrainHP
+        hud.setTrainHP(current: trainHP, max: stats.maxTrainHP)
+        hud.showBossBar(false)
+        background.removeFromParent()
+        background = ParallaxBackground(size: size, stage: stage)
+        background.zPosition = -10
+        background.speed = isGamePaused ? 0 : 1
+        addChild(background)
+        backgroundColor = background.theme.skyTop
+        startWave(1)
+    }
+
+    /// Victory follow-up: keep riding Stage 3 with endless escalating waves.
+    private func startEndless() {
+        endlessMode = true
+        overlayNode?.removeFromParent()
+        overlayNode = nil
+        startWave(wave + 1)
+    }
+
+    /// Removes every enemy, projectile and web line from the field.
+    private func clearField() {
+        for spider in spiders { spider.removeFromParent() }
+        spiders.removeAll()
+        for entry in webLines { entry.line.removeFromParent() }
+        webLines.removeAll()
+        for bullet in bullets { bullet.node.removeFromParent() }
+        bullets.removeAll()
+        for blob in venomBlobs { blob.node.removeFromParent() }
+        venomBlobs.removeAll()
+        boss?.removeFromParent()
+        boss = nil
     }
 
     private func buyUpgrade(_ kind: UpgradeKind) {
@@ -625,7 +819,7 @@ extension GameScene {
             SKAction.run { [weak self] in
                 self?.showOverlay(title: "THE TRAIN HAS FALLEN",
                                   titleColor: UIColor(hex: 0xFF9A8A),
-                                  info: "You survived to Wave \(self?.wave ?? 0)  •  💎 \(self?.gems ?? 0)",
+                                  info: "\(self?.stage.displayName ?? "") — survived to Wave \(self?.wave ?? 0)  •  💎 \(self?.gems ?? 0)",
                                   buttons: [("↻  PLAY AGAIN", "btn_restart", UIColor(hex: 0x2E7D5B)),
                                             ("MENU", "btn_menu", UIColor(hex: 0x3A4A66))])
             }
@@ -668,18 +862,12 @@ extension GameScene {
         isGamePaused = false
         worldNode.speed = 1
         background.speed = 1
-        for spider in spiders { spider.removeFromParent() }
-        spiders.removeAll()
-        for entry in webLines { entry.line.removeFromParent() }
-        webLines.removeAll()
-        for bullet in bullets { bullet.node.removeFromParent() }
-        bullets.removeAll()
-        boss?.removeFromParent()
-        boss = nil
+        clearField()
         hud.showBossBar(false)
         stats = PlayerStats()
         train.setTurretOwned(false)
         gems = 0
+        endlessMode = false
         trainHP = stats.maxTrainHP
         isTouching = false
         hud.setGems(0)

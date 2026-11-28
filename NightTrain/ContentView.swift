@@ -2,14 +2,78 @@ import SwiftUI
 import SpriteKit
 
 /// Shared state between the SwiftUI shell (menu) and the SpriteKit game.
+/// Team colors, player name and stage progress persist in UserDefaults.
 final class GameStore: ObservableObject {
     enum Screen { case menu, playing }
     @Published var screen: Screen = .menu
-    @Published var selectedColor: HeroColor = .dustyBlue
+    /// Fur color per hero slot; slot 0 is the player. Count = team size (1–4).
+    @Published var teamColors: [HeroColor] = [.dustyBlue, .dustyPink, .sageGreen, .lavender]
+    @Published var playerName: String = ""
+    @Published var selectedStage: GameStage = .pineForest
+    @Published var unlockedStage: GameStage = .pineForest
     /// Incremented for every new run so SpriteView builds a fresh scene.
     @Published var session: Int = 0
 
+    private enum Keys {
+        static let teamColors = "deathTrain.teamColors"
+        static let playerName = "deathTrain.playerName"
+        static let unlockedStage = "deathTrain.unlockedStage"
+        static let selectedStage = "deathTrain.selectedStage"
+    }
+
+    init() {
+        let defaults = UserDefaults.standard
+        if let raw = defaults.array(forKey: Keys.teamColors) as? [Int], !raw.isEmpty {
+            let loaded = raw.prefix(4).compactMap { HeroColor(rawValue: $0) }
+            if !loaded.isEmpty { teamColors = loaded }
+        }
+        playerName = defaults.string(forKey: Keys.playerName) ?? ""
+        unlockedStage = GameStage(rawValue: defaults.integer(forKey: Keys.unlockedStage)) ?? .pineForest
+        let savedStage = GameStage(rawValue: defaults.integer(forKey: Keys.selectedStage)) ?? .pineForest
+        selectedStage = savedStage.rawValue <= unlockedStage.rawValue ? savedStage : unlockedStage
+    }
+
+    func setTeamSize(_ size: Int) {
+        let clamped = min(4, max(1, size))
+        while teamColors.count < clamped {
+            let next = HeroColor.allCases.first { !teamColors.contains($0) } ?? .dustyBlue
+            teamColors.append(next)
+        }
+        while teamColors.count > clamped { teamColors.removeLast() }
+        saveProfile()
+    }
+
+    func setColor(_ color: HeroColor, forSlot slot: Int) {
+        guard teamColors.indices.contains(slot) else { return }
+        teamColors[slot] = color
+        saveProfile()
+    }
+
+    func selectStage(_ stage: GameStage) {
+        guard stage.rawValue <= unlockedStage.rawValue else { return }
+        selectedStage = stage
+        saveProfile()
+    }
+
+    /// Called when a stage's boss falls: unlocks the following stage.
+    func unlockStage(after cleared: GameStage) {
+        let nextRaw = cleared.rawValue + 1
+        if nextRaw <= GameStage.hauntedHollow.rawValue, nextRaw > unlockedStage.rawValue {
+            unlockedStage = GameStage(rawValue: nextRaw) ?? unlockedStage
+            saveProfile()
+        }
+    }
+
+    func saveProfile() {
+        let defaults = UserDefaults.standard
+        defaults.set(teamColors.map { $0.rawValue }, forKey: Keys.teamColors)
+        defaults.set(playerName, forKey: Keys.playerName)
+        defaults.set(unlockedStage.rawValue, forKey: Keys.unlockedStage)
+        defaults.set(selectedStage.rawValue, forKey: Keys.selectedStage)
+    }
+
     func startGame() {
+        saveProfile()
         session += 1
         screen = .playing
     }
@@ -46,7 +110,12 @@ private struct GameView: View {
         self.store = store
         let gameScene = GameScene(size: CGSize(width: 1334, height: 750))
         gameScene.scaleMode = .aspectFill
-        gameScene.playerColor = store.selectedColor
+        gameScene.teamColors = store.teamColors
+        gameScene.playerName = store.playerName
+        gameScene.stage = store.selectedStage
+        gameScene.onStageCleared = { cleared in
+            DispatchQueue.main.async { store.unlockStage(after: cleared) }
+        }
         gameScene.onExitToMenu = {
             DispatchQueue.main.async { store.exitToMenu() }
         }
@@ -60,10 +129,13 @@ private struct GameView: View {
     }
 }
 
-// MARK: - Start screen
+// MARK: - Start screen (lobby)
 
 private struct MenuView: View {
     @ObservedObject var store: GameStore
+    @State private var selectedSlot: Int = 0
+
+    private static let teamNames = ["", "SOLO", "DUO", "TRIO", "SQUAD"]
 
     var body: some View {
         ZStack {
@@ -89,70 +161,219 @@ private struct MenuView: View {
             StarField()
                 .ignoresSafeArea()
 
-            VStack(spacing: 14) {
-                Text("DEATH TRAIN")
-                    .font(.system(size: 54, weight: .black, design: .rounded))
-                    .foregroundColor(Color(red: 0.92, green: 0.95, blue: 1.0))
-                    .shadow(color: .black.opacity(0.45), radius: 6, y: 3)
-                Text("Ride the night train. Blast the spiders. Protect the engine.")
-                    .font(.system(size: 16, weight: .medium, design: .rounded))
-                    .foregroundColor(Color(red: 0.62, green: 0.71, blue: 0.85))
-
-                HeroPreview(color: store.selectedColor)
-                    .padding(.top, 2)
-
-                Text("Choose your hero's color")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundColor(Color(red: 0.75, green: 0.82, blue: 0.95))
-
-                HStack(spacing: 14) {
-                    ForEach(HeroColor.allCases, id: \.rawValue) { color in
-                        Button {
-                            store.selectedColor = color
-                        } label: {
-                            Circle()
-                                .fill(color.swiftUIColor)
-                                .frame(width: 44, height: 44)
-                                .overlay(
-                                    Circle().stroke(
-                                        store.selectedColor == color ? Color.white : Color.white.opacity(0.25),
-                                        lineWidth: store.selectedColor == color ? 3.5 : 1.5)
-                                )
-                                .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
-                                .scaleEffect(store.selectedColor == color ? 1.12 : 1.0)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                Text(store.selectedColor.displayName)
-                    .font(.system(size: 14, weight: .medium, design: .rounded))
-                    .foregroundColor(Color(red: 0.62, green: 0.71, blue: 0.85))
-                    .frame(height: 18)
-
-                Button {
-                    store.startGame()
-                } label: {
-                    Text("▶  PLAY")
-                        .font(.system(size: 24, weight: .black, design: .rounded))
-                        .foregroundColor(.white)
-                        .frame(width: 250, height: 58)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16)
-                                .fill(Color(red: 0.16, green: 0.45, blue: 0.32))
-                                .shadow(color: .black.opacity(0.4), radius: 8, y: 4)
-                        )
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 4)
-
-                Text("Drag on the screen to aim — your hero fires. Survive the waves, spend gems on upgrades, and beware Wave 5…")
-                    .font(.system(size: 13, weight: .regular, design: .rounded))
-                    .foregroundColor(Color(red: 0.55, green: 0.64, blue: 0.80))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 520)
+            HStack(alignment: .top, spacing: 30) {
+                leftColumn
+                rightColumn
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 30)
+            .padding(.vertical, 14)
         }
+        .onChange(of: store.teamColors.count) { _, newCount in
+            if selectedSlot >= newCount { selectedSlot = 0 }
+        }
+    }
+
+    // Title, name, stage select, play
+    private var leftColumn: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            Text("DEATH TRAIN")
+                .font(.system(size: 42, weight: .black, design: .rounded))
+                .foregroundColor(Color(red: 0.92, green: 0.95, blue: 1.0))
+                .shadow(color: .black.opacity(0.45), radius: 6, y: 3)
+            Text("Ride the night train. Blast the spiders. Protect the engine.")
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundColor(Color(red: 0.62, green: 0.71, blue: 0.85))
+
+            Text("YOUR NAME")
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundColor(Color(red: 0.75, green: 0.82, blue: 0.95))
+                .padding(.top, 4)
+            TextField("Enter your name", text: $store.playerName)
+                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                .foregroundColor(.white)
+                .autocorrectionDisabled(true)
+                .padding(.horizontal, 12)
+                .frame(width: 252, height: 40)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.10)))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.25), lineWidth: 1))
+                .onChange(of: store.playerName) { _, newValue in
+                    if newValue.count > 14 {
+                        store.playerName = String(newValue.prefix(14))
+                    }
+                    store.saveProfile()
+                }
+
+            Text("STAGE")
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundColor(Color(red: 0.75, green: 0.82, blue: 0.95))
+                .padding(.top, 4)
+            VStack(spacing: 7) {
+                ForEach(GameStage.allCases, id: \.rawValue) { stage in
+                    stageButton(stage)
+                }
+            }
+
+            Button {
+                store.startGame()
+            } label: {
+                Text("▶  PLAY")
+                    .font(.system(size: 23, weight: .black, design: .rounded))
+                    .foregroundColor(.white)
+                    .frame(width: 252, height: 54)
+                    .background(
+                        RoundedRectangle(cornerRadius: 15)
+                            .fill(Color(red: 0.16, green: 0.45, blue: 0.32))
+                            .shadow(color: .black.opacity(0.4), radius: 8, y: 4)
+                    )
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 6)
+
+            Text("Drag on the screen to aim — your hero fires. Spend gems on upgrades between waves, and beware the Death Spider on Wave 5…")
+                .font(.system(size: 11, weight: .regular, design: .rounded))
+                .foregroundColor(Color(red: 0.55, green: 0.64, blue: 0.80))
+                .frame(maxWidth: 252, alignment: .leading)
+        }
+    }
+
+    private func stageButton(_ stage: GameStage) -> some View {
+        let locked = stage.rawValue > store.unlockedStage.rawValue
+        let selected = store.selectedStage == stage
+        return Button {
+            store.selectStage(stage)
+        } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(locked ? "🔒 \(stage.displayName)" : stage.displayName)
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                    Text(locked ? "Clear the previous stage" : stage.subtitle)
+                        .font(.system(size: 11, weight: .regular, design: .rounded))
+                        .foregroundColor(Color(red: 0.62, green: 0.71, blue: 0.85))
+                }
+                Spacer()
+                if selected {
+                    Text("✓")
+                        .font(.system(size: 16, weight: .black, design: .rounded))
+                        .foregroundColor(Color(red: 0.49, green: 0.84, blue: 0.49))
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(width: 252, height: 46)
+            .background(
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(selected ? Color.white.opacity(0.16) : Color.white.opacity(0.07))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(selected ? Color.white.opacity(0.5) : Color.white.opacity(0.15), lineWidth: 1)
+            )
+            .opacity(locked ? 0.45 : 1.0)
+        }
+        .buttonStyle(.plain)
+        .disabled(locked)
+    }
+
+    // Team size, hero slots, per-slot color picker
+    private var rightColumn: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("TEAM")
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundColor(Color(red: 0.75, green: 0.82, blue: 0.95))
+            HStack(spacing: 8) {
+                ForEach(1...4, id: \.self) { n in
+                    Button {
+                        store.setTeamSize(n)
+                    } label: {
+                        Text(MenuView.teamNames[n])
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .foregroundColor(.white)
+                            .frame(width: 70, height: 34)
+                            .background(
+                                RoundedRectangle(cornerRadius: 9)
+                                    .fill(store.teamColors.count == n
+                                          ? Color(red: 0.16, green: 0.45, blue: 0.32)
+                                          : Color.white.opacity(0.10))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            // Hero slots — tap one, then pick its color below
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(Array(store.teamColors.enumerated()), id: \.offset) { index, color in
+                    slotView(index: index, color: color)
+                }
+            }
+            .padding(.top, 2)
+
+            Text(selectedSlot == 0
+                 ? "Your hero — pick a color"
+                 : "Teammate \(selectedSlot) — pick a color")
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundColor(Color(red: 0.75, green: 0.82, blue: 0.95))
+
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(38), spacing: 10), count: 6), spacing: 10) {
+                ForEach(HeroColor.allCases, id: \.rawValue) { color in
+                    let isCurrent = store.teamColors.indices.contains(selectedSlot)
+                        && store.teamColors[selectedSlot] == color
+                    Button {
+                        store.setColor(color, forSlot: selectedSlot)
+                    } label: {
+                        Circle()
+                            .fill(color.swiftUIColor)
+                            .frame(width: 38, height: 38)
+                            .overlay(
+                                Circle().stroke(
+                                    isCurrent ? Color.white : Color.white.opacity(0.25),
+                                    lineWidth: isCurrent ? 3 : 1.5)
+                            )
+                            .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+                            .scaleEffect(isCurrent ? 1.1 : 1.0)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Text(store.teamColors.indices.contains(selectedSlot)
+                 ? store.teamColors[selectedSlot].displayName : "")
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundColor(Color(red: 0.62, green: 0.71, blue: 0.85))
+                .frame(height: 16)
+        }
+    }
+
+    private func slotView(index: Int, color: HeroColor) -> some View {
+        let isSelected = selectedSlot == index
+        return Button {
+            selectedSlot = index
+        } label: {
+            VStack(spacing: 2) {
+                Text(index == 0 ? (store.playerName.isEmpty ? "YOU" : store.playerName) : "CPU \(index)")
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .foregroundColor(index == 0
+                                     ? Color(red: 1.0, green: 0.91, blue: 0.66)
+                                     : Color(red: 0.62, green: 0.71, blue: 0.85))
+                    .lineLimit(1)
+                    .frame(width: 78)
+                HeroPreview(color: color)
+                    .frame(width: 150, height: 150)
+                    .scaleEffect(0.5)
+                    .frame(width: 75, height: 75)
+            }
+            .padding(.vertical, 5)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(isSelected ? Color.white.opacity(0.13) : Color.white.opacity(0.04))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(isSelected ? Color.white.opacity(0.6) : Color.white.opacity(0.12),
+                            lineWidth: isSelected ? 2 : 1)
+            )
+        }
+        .buttonStyle(.plain)
     }
 }
 

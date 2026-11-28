@@ -1,8 +1,9 @@
 import UIKit
 import SwiftUI
 
-/// The six settled fur colors for the heroes.
+/// The twelve fur colors for the heroes.
 /// Muted pastels ONLY — no white, no black, no vivid colors (user's explicit rule).
+/// New cases are appended so existing raw values (persisted in UserDefaults) stay stable.
 enum HeroColor: Int, CaseIterable {
     case dustyBlue = 0
     case dustyPink
@@ -10,6 +11,12 @@ enum HeroColor: Int, CaseIterable {
     case lavender
     case peach
     case butterYellow
+    case dustyTeal
+    case mutedCoral
+    case lilacGrey
+    case paleOlive
+    case powderRose
+    case mutedSky
 
     var displayName: String {
         switch self {
@@ -19,6 +26,12 @@ enum HeroColor: Int, CaseIterable {
         case .lavender:    return "Lavender"
         case .peach:       return "Peach"
         case .butterYellow: return "Butter Yellow"
+        case .dustyTeal:   return "Dusty Teal"
+        case .mutedCoral:  return "Muted Coral"
+        case .lilacGrey:   return "Lilac Grey"
+        case .paleOlive:   return "Pale Olive"
+        case .powderRose:  return "Powder Rose"
+        case .mutedSky:    return "Muted Sky"
         }
     }
 
@@ -31,6 +44,12 @@ enum HeroColor: Int, CaseIterable {
         case .lavender:    return 0xB2A4D0
         case .peach:       return 0xE4B28A
         case .butterYellow: return 0xE6CD8B
+        case .dustyTeal:   return 0x84B0A8
+        case .mutedCoral:  return 0xD89A84
+        case .lilacGrey:   return 0xB4A8B8
+        case .paleOlive:   return 0xB9BC93
+        case .powderRose:  return 0xDBB7BC
+        case .mutedSky:    return 0x9DB4C0
         }
     }
 
@@ -46,6 +65,30 @@ enum HeroColor: Int, CaseIterable {
     var darker: UIColor { uiColor.shiftedBrightness(by: -0.16) }
     /// Slightly lighter shade (highlights).
     var lighter: UIColor { uiColor.shiftedBrightness(by: 0.10) }
+}
+
+/// The three stages, five waves each, Death Spider boss on wave 5 of each.
+/// Raw values double as the difficulty tier and the UserDefaults unlock index.
+enum GameStage: Int, CaseIterable {
+    case pineForest = 0
+    case mistyMountains
+    case hauntedHollow
+
+    var displayName: String {
+        switch self {
+        case .pineForest:     return "Pine Forest"
+        case .mistyMountains: return "Misty Mountains"
+        case .hauntedHollow:  return "Haunted Hollow"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .pineForest:     return "The night ride begins"
+        case .mistyMountains: return "Cold peaks, thick fog"
+        case .hauntedHollow:  return "Dead trees, pale moon"
+        }
+    }
 }
 
 /// Shared palette constants used across the procedural art.

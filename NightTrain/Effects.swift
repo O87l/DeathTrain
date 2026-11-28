@@ -118,15 +118,16 @@ enum TextureFactory {
 
     // MARK: - Environment
 
-    /// Vertical night-sky gradient with a faint purple band above the horizon.
-    static func sky(size: CGSize) -> SKTexture {
-        cached("sky") {
+    /// Vertical night-sky gradient with a faint band above the horizon.
+    /// Colors come from the active stage theme; `key` keeps per-stage textures cached apart.
+    static func sky(size: CGSize, top: UIColor, mid: UIColor, band: UIColor,
+                    horizon: UIColor, key: String) -> SKTexture {
+        cached("sky-\(key)") {
             makeTexture(size: size) { ctx, sz in
                 // Note: image space is y-down; scene flips textures so the first
                 // color lands at the TOP of the sprite.
                 linearGradient(ctx,
-                               colors: [Palette.nightTop, Palette.nightMid,
-                                        UIColor(hex: 0x3A3560), Palette.nightHorizon],
+                               colors: [top, mid, band, horizon],
                                locations: [0, 0.45, 0.78, 1],
                                from: CGPoint(x: 0, y: 0), to: CGPoint(x: 0, y: sz.height))
             }
@@ -192,13 +193,85 @@ enum TextureFactory {
         }
     }
 
+    /// Rocky mountain silhouette with jagged peaks (stage 2 scenery).
+    static func mountain(color: UIColor, key: String) -> SKTexture {
+        cached("mountain-\(key)") {
+            makeTexture(size: CGSize(width: 220, height: 200)) { ctx, _ in
+                ctx.setFillColor(color.cgColor)
+                // Jagged ridge line across the canvas (image space: y grows downward)
+                let ridge: [(CGFloat, CGFloat)] = [
+                    (0, 150), (26, 96), (48, 122), (78, 52), (104, 96),
+                    (128, 34), (156, 88), (182, 62), (204, 110), (220, 92)
+                ]
+                let path = CGMutablePath()
+                path.move(to: CGPoint(x: 0, y: 200))
+                for (x, y) in ridge { path.addLine(to: CGPoint(x: x, y: y)) }
+                path.addLine(to: CGPoint(x: 220, y: 200))
+                path.closeSubpath()
+                ctx.addPath(path)
+                ctx.fillPath()
+                // Pale ridge highlight on the two highest peaks
+                ctx.setStrokeColor(UIColor.white.withAlphaComponent(0.13).cgColor)
+                ctx.setLineWidth(3)
+                ctx.setLineCap(.round)
+                ctx.move(to: CGPoint(x: 70, y: 62)); ctx.addLine(to: CGPoint(x: 78, y: 52)); ctx.addLine(to: CGPoint(x: 88, y: 66))
+                ctx.move(to: CGPoint(x: 119, y: 46)); ctx.addLine(to: CGPoint(x: 128, y: 34)); ctx.addLine(to: CGPoint(x: 138, y: 50))
+                ctx.strokePath()
+            }
+        }
+    }
+
+    /// Dead twisted tree silhouette with bare branches (stage 3 scenery).
+    static func deadTree(color: UIColor, key: String) -> SKTexture {
+        cached("deadTree-\(key)") {
+            makeTexture(size: CGSize(width: 120, height: 220)) { ctx, _ in
+                ctx.setFillColor(color.cgColor)
+                ctx.setStrokeColor(color.cgColor)
+                ctx.setLineCap(.round)
+                // Twisted tapered trunk (filled path, leaning as it rises)
+                let trunk = CGMutablePath()
+                trunk.move(to: CGPoint(x: 48, y: 220))
+                trunk.addQuadCurve(to: CGPoint(x: 58, y: 120), control: CGPoint(x: 46, y: 168))
+                trunk.addQuadCurve(to: CGPoint(x: 66, y: 58), control: CGPoint(x: 62, y: 88))
+                trunk.addQuadCurve(to: CGPoint(x: 74, y: 120), control: CGPoint(x: 76, y: 92))
+                trunk.addQuadCurve(to: CGPoint(x: 76, y: 220), control: CGPoint(x: 74, y: 170))
+                trunk.closeSubpath()
+                ctx.addPath(trunk)
+                ctx.fillPath()
+                // Bare branches reaching up and out
+                let branches: [(CGPoint, CGPoint, CGPoint, CGFloat)] = [
+                    (CGPoint(x: 64, y: 96), CGPoint(x: 34, y: 66), CGPoint(x: 16, y: 30), 6),
+                    (CGPoint(x: 66, y: 78), CGPoint(x: 88, y: 52), CGPoint(x: 104, y: 22), 5),
+                    (CGPoint(x: 62, y: 118), CGPoint(x: 36, y: 100), CGPoint(x: 20, y: 76), 4.5),
+                    (CGPoint(x: 68, y: 104), CGPoint(x: 92, y: 88), CGPoint(x: 106, y: 60), 4)
+                ]
+                for (from, control, to, width) in branches {
+                    ctx.setLineWidth(width)
+                    ctx.move(to: from)
+                    ctx.addQuadCurve(to: to, control: control)
+                    ctx.strokePath()
+                    // Small twig at each branch tip
+                    ctx.setLineWidth(2.2)
+                    ctx.move(to: to)
+                    ctx.addLine(to: CGPoint(x: to.x + (to.x < 60 ? -7 : 7), y: to.y - 12))
+                    ctx.strokePath()
+                }
+                // Roots
+                ctx.setLineWidth(5)
+                ctx.move(to: CGPoint(x: 54, y: 214)); ctx.addLine(to: CGPoint(x: 34, y: 220))
+                ctx.move(to: CGPoint(x: 70, y: 214)); ctx.addLine(to: CGPoint(x: 90, y: 220))
+                ctx.strokePath()
+            }
+        }
+    }
+
     /// Tileable ground strip (256 wide): ballast, two steel rails, wooden sleepers.
-    /// The top of the texture is the rail level.
-    static func groundStrip() -> SKTexture {
-        cached("groundStrip") {
+    /// The top of the texture is the rail level. Ballast colors come from the stage theme.
+    static func groundStrip(key: String, top: UIColor, mid: UIColor, bottom: UIColor) -> SKTexture {
+        cached("groundStrip-\(key)") {
             makeTexture(size: CGSize(width: 256, height: 176)) { ctx, sz in
                 linearGradient(ctx,
-                               colors: [UIColor(hex: 0x27333F), UIColor(hex: 0x131A22), UIColor(hex: 0x0A0F14)],
+                               colors: [top, mid, bottom],
                                locations: [0, 0.25, 1],
                                from: CGPoint(x: 0, y: 0), to: CGPoint(x: 0, y: sz.height))
                 // Sleepers (tileable: centers at 32/96/160/224)
@@ -379,42 +452,183 @@ enum TextureFactory {
         }
     }
 
-    /// Spider body (legs are separate animated nodes). The spider faces LEFT.
-    static func spiderBody() -> SKTexture {
-        cached("spiderBody") {
+    /// Spider body for the basic crawler (legs are separate animated nodes).
+    static func spiderBody() -> SKTexture { spiderBody(for: .crawler) }
+
+    /// Spider body per enemy type — each type reads differently at a glance.
+    /// The spider faces LEFT. Canvas is 110x86 for every type; the node scales it.
+    static func spiderBody(for kind: SpiderNode.Kind) -> SKTexture {
+        cached("spiderBody-\(kind)") {
             makeTexture(size: CGSize(width: 110, height: 86)) { ctx, _ in
-                // Abdomen (right / rear)
+                switch kind {
+                case .crawler: drawCrawlerBody(ctx)
+                case .speeder: drawSpeederBody(ctx)
+                case .webber:  drawWebberBody(ctx)
+                case .tank:    drawTankBody(ctx)
+                case .spitter: drawSpitterBody(ctx)
+                }
+            }
+        }
+    }
+
+    /// Shared eye cluster + fangs at the front (left) of a spider body.
+    private static func drawSpiderFace(_ ctx: CGContext, eyeX: CGFloat, eyeY: CGFloat, scale: CGFloat = 1) {
+        ctx.setFillColor(Palette.spiderEye.cgColor)
+        ctx.addEllipse(in: CGRect(x: eyeX, y: eyeY, width: 7 * scale, height: 7 * scale))
+        ctx.fillPath()
+        ctx.addEllipse(in: CGRect(x: eyeX, y: eyeY + 12 * scale, width: 7 * scale, height: 7 * scale))
+        ctx.fillPath()
+        ctx.addEllipse(in: CGRect(x: eyeX + 9 * scale, y: eyeY + 5 * scale, width: 5 * scale, height: 5 * scale))
+        ctx.fillPath()
+        ctx.setFillColor(UIColor(hex: 0xE8E4DA).cgColor)
+        let fang1 = CGMutablePath()
+        fang1.move(to: CGPoint(x: eyeX - 2, y: eyeY + 4)); fang1.addLine(to: CGPoint(x: eyeX - 8, y: eyeY + 8)); fang1.addLine(to: CGPoint(x: eyeX - 2, y: eyeY + 10))
+        fang1.closeSubpath()
+        ctx.addPath(fang1); ctx.fillPath()
+        let fang2 = CGMutablePath()
+        fang2.move(to: CGPoint(x: eyeX - 2, y: eyeY + 14)); fang2.addLine(to: CGPoint(x: eyeX - 8, y: eyeY + 10)); fang2.addLine(to: CGPoint(x: eyeX - 2, y: eyeY + 8))
+        fang2.closeSubpath()
+        ctx.addPath(fang2); ctx.fillPath()
+    }
+
+    private static func drawCrawlerBody(_ ctx: CGContext) {
+        // Abdomen (right / rear)
+        ctx.saveGState()
+        ctx.addEllipse(in: CGRect(x: 8, y: 18, width: 62, height: 52))
+        ctx.clip()
+        radialGradient(ctx, colors: [UIColor(hex: 0x4A4258), Palette.spiderBody, Palette.spiderDark],
+                       locations: [0, 0.55, 1], center: CGPoint(x: 34, y: 34), radius: 44)
+        ctx.restoreGState()
+        // Head / thorax (left / front)
+        ctx.addEllipse(in: CGRect(x: 58, y: 24, width: 44, height: 40))
+        ctx.setFillColor(Palette.spiderDark.cgColor)
+        ctx.fillPath()
+        ctx.addEllipse(in: CGRect(x: 64, y: 28, width: 20, height: 12))
+        ctx.setFillColor(UIColor.white.withAlphaComponent(0.10).cgColor)
+        ctx.fillPath()
+        drawSpiderFace(ctx, eyeX: 62, eyeY: 36)
+    }
+
+    private static func drawSpeederBody(_ ctx: CGContext) {
+        // Slim, stretched abdomen — built for speed
+        ctx.saveGState()
+        ctx.addEllipse(in: CGRect(x: 14, y: 27, width: 48, height: 34))
+        ctx.clip()
+        radialGradient(ctx, colors: [UIColor(hex: 0x5C526E), UIColor(hex: 0x3A3446), UIColor(hex: 0x2A2436)],
+                       locations: [0, 0.55, 1], center: CGPoint(x: 34, y: 40), radius: 34)
+        ctx.restoreGState()
+        // Small thorax
+        ctx.addEllipse(in: CGRect(x: 60, y: 29, width: 38, height: 30))
+        ctx.setFillColor(UIColor(hex: 0x2A2436).cgColor)
+        ctx.fillPath()
+        ctx.addEllipse(in: CGRect(x: 66, y: 32, width: 16, height: 9))
+        ctx.setFillColor(UIColor.white.withAlphaComponent(0.12).cgColor)
+        ctx.fillPath()
+        drawSpiderFace(ctx, eyeX: 63, eyeY: 38, scale: 0.85)
+    }
+
+    private static func drawWebberBody(_ ctx: CGContext) {
+        // Rounder abdomen with a pale spiral marking — the web weaver
+        ctx.saveGState()
+        ctx.addEllipse(in: CGRect(x: 10, y: 13, width: 58, height: 58))
+        ctx.clip()
+        radialGradient(ctx, colors: [UIColor(hex: 0x584A66), UIColor(hex: 0x3E3450), Palette.spiderDark],
+                       locations: [0, 0.55, 1], center: CGPoint(x: 36, y: 36), radius: 42)
+        ctx.restoreGState()
+        // Pale spiral marking on the abdomen
+        ctx.setStrokeColor(UIColor(hex: 0xE8DFC8).withAlphaComponent(0.55).cgColor)
+        ctx.setLineCap(.round)
+        for (inset, width) in [(CGFloat(14), CGFloat(2.6)), (CGFloat(20), CGFloat(2.2)), (CGFloat(25), CGFloat(1.8))] {
+            ctx.setLineWidth(width)
+            ctx.addEllipse(in: CGRect(x: 10 + inset, y: 13 + inset, width: 58 - inset * 2, height: 58 - inset * 2))
+            ctx.strokePath()
+        }
+        ctx.setFillColor(UIColor(hex: 0xE8DFC8).withAlphaComponent(0.7).cgColor)
+        ctx.addEllipse(in: CGRect(x: 36, y: 39, width: 6, height: 6))
+        ctx.fillPath()
+        // Thorax
+        ctx.addEllipse(in: CGRect(x: 58, y: 24, width: 44, height: 40))
+        ctx.setFillColor(Palette.spiderDark.cgColor)
+        ctx.fillPath()
+        drawSpiderFace(ctx, eyeX: 62, eyeY: 36)
+    }
+
+    private static func drawTankBody(_ ctx: CGContext) {
+        // Heavy dark abdomen under overlapping iron armor plates
+        ctx.saveGState()
+        ctx.addEllipse(in: CGRect(x: 6, y: 14, width: 66, height: 58))
+        ctx.clip()
+        radialGradient(ctx, colors: [UIColor(hex: 0x352D42), UIColor(hex: 0x241F2E), UIColor(hex: 0x17131F)],
+                       locations: [0, 0.55, 1], center: CGPoint(x: 36, y: 36), radius: 46)
+        ctx.restoreGState()
+        // Armor plates arcing over the back (clipped to the abdomen silhouette)
+        ctx.saveGState()
+        ctx.addEllipse(in: CGRect(x: 6, y: 14, width: 66, height: 58))
+        ctx.clip()
+        for (i, px) in [14, 30, 46].enumerated() {
+            let plate = CGRect(x: CGFloat(px), y: 8, width: 20, height: 40)
+            ctx.addEllipse(in: plate)
+            ctx.setFillColor((i % 2 == 0 ? Palette.ironMid : Palette.ironDark).cgColor)
+            ctx.fillPath()
+            ctx.addEllipse(in: plate)
+            ctx.setStrokeColor(Palette.ironLight.cgColor)
+            ctx.setLineWidth(1.6)
+            ctx.strokePath()
+        }
+        ctx.restoreGState()
+        // Brass rivets along the front plate
+        ctx.setFillColor(Palette.brass.cgColor)
+        for ry in [22, 34, 46] as [CGFloat] {
+            ctx.addEllipse(in: CGRect(x: 62, y: ry, width: 4.5, height: 4.5))
+            ctx.fillPath()
+        }
+        // Thorax with an iron cap
+        ctx.addEllipse(in: CGRect(x: 58, y: 22, width: 46, height: 44))
+        ctx.setFillColor(UIColor(hex: 0x17131F).cgColor)
+        ctx.fillPath()
+        ctx.addEllipse(in: CGRect(x: 62, y: 20, width: 38, height: 20))
+        ctx.setFillColor(Palette.ironMid.cgColor)
+        ctx.fillPath()
+        drawSpiderFace(ctx, eyeX: 62, eyeY: 36)
+    }
+
+    private static func drawSpitterBody(_ ctx: CGContext) {
+        // Swollen venom sac abdomen in sickly greens with purple veins
+        ctx.saveGState()
+        ctx.addEllipse(in: CGRect(x: 4, y: 10, width: 66, height: 62))
+        ctx.clip()
+        radialGradient(ctx, colors: [UIColor(hex: 0x7A8A4E), UIColor(hex: 0x4E5C33), UIColor(hex: 0x37402A)],
+                       locations: [0, 0.55, 1], center: CGPoint(x: 32, y: 34), radius: 46)
+        ctx.restoreGState()
+        // Sac highlight + veins
+        ctx.addEllipse(in: CGRect(x: 16, y: 18, width: 24, height: 15))
+        ctx.setFillColor(UIColor.white.withAlphaComponent(0.20).cgColor)
+        ctx.fillPath()
+        ctx.setFillColor(UIColor(hex: 0x7A5C8F).withAlphaComponent(0.5).cgColor)
+        for (x, y, r) in [(24, 48, 4), (42, 56, 3), (52, 40, 3), (30, 62, 2.5)] as [(CGFloat, CGFloat, CGFloat)] {
+            ctx.addEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+            ctx.fillPath()
+        }
+        // Thorax
+        ctx.addEllipse(in: CGRect(x: 58, y: 24, width: 44, height: 40))
+        ctx.setFillColor(UIColor(hex: 0x2E3623).cgColor)
+        ctx.fillPath()
+        drawSpiderFace(ctx, eyeX: 62, eyeY: 36)
+    }
+
+    /// Venom blob lobbed by the spitter: a glowing green droplet.
+    static func venom() -> SKTexture {
+        cached("venom") {
+            makeTexture(size: CGSize(width: 30, height: 30)) { ctx, _ in
                 ctx.saveGState()
-                ctx.addEllipse(in: CGRect(x: 8, y: 18, width: 62, height: 52))
+                ctx.addEllipse(in: CGRect(x: 1, y: 1, width: 28, height: 28))
                 ctx.clip()
-                radialGradient(ctx, colors: [UIColor(hex: 0x4A4258), Palette.spiderBody, Palette.spiderDark],
-                               locations: [0, 0.55, 1], center: CGPoint(x: 34, y: 34), radius: 44)
+                radialGradient(ctx, colors: [UIColor(hex: 0xD8F79A), UIColor(hex: 0x9BE15D), UIColor(hex: 0x5C8A2E)],
+                               locations: [0, 0.45, 1], center: CGPoint(x: 13, y: 12), radius: 15)
                 ctx.restoreGState()
-                // Head / thorax (left / front)
-                ctx.addEllipse(in: CGRect(x: 58, y: 24, width: 44, height: 40))
-                ctx.setFillColor(Palette.spiderDark.cgColor)
+                ctx.addEllipse(in: CGRect(x: 8, y: 6, width: 7, height: 5))
+                ctx.setFillColor(UIColor.white.withAlphaComponent(0.65).cgColor)
                 ctx.fillPath()
-                ctx.addEllipse(in: CGRect(x: 64, y: 28, width: 20, height: 12))
-                ctx.setFillColor(UIColor.white.withAlphaComponent(0.10).cgColor)
-                ctx.fillPath()
-                // Eyes (cluster at the front-left)
-                ctx.setFillColor(Palette.spiderEye.cgColor)
-                ctx.addEllipse(in: CGRect(x: 62, y: 36, width: 7, height: 7))
-                ctx.fillPath()
-                ctx.addEllipse(in: CGRect(x: 62, y: 48, width: 7, height: 7))
-                ctx.fillPath()
-                ctx.addEllipse(in: CGRect(x: 71, y: 41, width: 5, height: 5))
-                ctx.fillPath()
-                // Fangs
-                ctx.setFillColor(UIColor(hex: 0xE8E4DA).cgColor)
-                let fang1 = CGMutablePath()
-                fang1.move(to: CGPoint(x: 60, y: 40)); fang1.addLine(to: CGPoint(x: 54, y: 44)); fang1.addLine(to: CGPoint(x: 60, y: 46))
-                fang1.closeSubpath()
-                ctx.addPath(fang1); ctx.fillPath()
-                let fang2 = CGMutablePath()
-                fang2.move(to: CGPoint(x: 60, y: 50)); fang2.addLine(to: CGPoint(x: 54, y: 46)); fang2.addLine(to: CGPoint(x: 60, y: 44))
-                fang2.closeSubpath()
-                ctx.addPath(fang2); ctx.fillPath()
             }
         }
     }
@@ -560,6 +774,13 @@ enum Effects {
         burst(in: parent, at: position, texture: TextureFactory.softCircle(),
               color: UIColor(hex: 0x4A4258), count: 10, speed: 90, lifetime: 0.55,
               scale: 0.5, blend: .alpha, duration: 0.7)
+    }
+
+    /// Green splash when a venom blob lands or is shot down.
+    static func venomSplash(at position: CGPoint, in parent: SKNode) {
+        burst(in: parent, at: position, texture: TextureFactory.softCircle(),
+              color: UIColor(hex: 0x9BE15D), count: 9, speed: 150, lifetime: 0.4,
+              scale: 0.22, gravity: -420, blend: .alpha, duration: 0.5)
     }
 
     /// Big fiery burst for the boss / train destruction.

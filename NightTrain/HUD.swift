@@ -158,6 +158,10 @@ final class HUDNode: SKNode {
         waveLabel.text = "WAVE \(wave)"
     }
 
+    func setStageWave(stage: Int, wave: Int) {
+        waveLabel.text = "STAGE \(stage) • WAVE \(wave)"
+    }
+
     func setTrainHP(current: Double, max maximum: Double) {
         let fraction = max(0, current / maximum)
         hpFill.size.width = (hpMaxWidth - 64) * CGFloat(fraction)

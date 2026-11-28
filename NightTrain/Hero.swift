@@ -11,6 +11,8 @@ final class HeroNode: SKNode {
     private let gunGroup = SKNode()
     private let muzzleTip = SKNode()
     private var bobPhase: CGFloat = 0
+    private var nameBackground: SKShapeNode?
+    private var nameLabel: SKLabelNode?
 
     /// Heroes are ~120pt tall in the scene.
     static let displayHeight: CGFloat = 122
@@ -56,6 +58,26 @@ final class HeroNode: SKNode {
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
+
+    /// Shows a small name tag floating above the hero (used for the player).
+    func showName(_ name: String) {
+        nameBackground?.removeFromParent()
+        nameLabel?.removeFromParent()
+        let label = UIBuilder.label(name, size: 15, color: .white)
+        let width = label.frame.width + 20
+        let background = SKShapeNode(rectOf: CGSize(width: width, height: 25), cornerRadius: 12)
+        background.fillColor = UIColor.black.withAlphaComponent(0.45)
+        background.strokeColor = UIColor.white.withAlphaComponent(0.28)
+        background.lineWidth = 1
+        background.position = CGPoint(x: 0, y: 84)
+        background.zPosition = 8
+        label.position = CGPoint(x: 0, y: 85)
+        label.zPosition = 9
+        addChild(background)
+        addChild(label)
+        nameBackground = background
+        nameLabel = label
+    }
 
     private func startBobbing() {
         bobPhase = CGFloat.random(in: 0...(2 * .pi))
