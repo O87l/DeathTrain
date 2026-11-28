@@ -708,16 +708,21 @@ enum TextureFactory {
 /// One-shot particle bursts and flashes. All emitters clean themselves up.
 enum Effects {
 
+    /// Set by GameScene from the Options graphics setting: on Low, every
+    /// burst emits roughly half as many particles.
+    static var lowPower = false
+
     private static func burst(in parent: SKNode, at position: CGPoint, texture: SKTexture,
                               color: UIColor, count: Int, speed: CGFloat, lifetime: CGFloat,
                               scale: CGFloat, gravity: CGFloat = 0, blend: SKBlendMode = .add,
                               duration: TimeInterval = 0.6) {
+        let emitCount = lowPower ? max(1, count / 2) : count
         let emitter = SKEmitterNode()
         emitter.position = position
         emitter.particleTexture = texture
         emitter.particleColor = color
         emitter.particleColorBlendFactor = 1.0
-        emitter.numParticlesToEmit = count
+        emitter.numParticlesToEmit = emitCount
         emitter.particleBirthRate = 900
         emitter.particleLifetime = lifetime
         emitter.particleLifetimeRange = lifetime * 0.5

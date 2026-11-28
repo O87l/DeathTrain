@@ -18,7 +18,16 @@ final class GameScene: SKScene {
     var stage: GameStage = .pineForest
     /// Called once when a stage's boss falls (ContentView persists the unlock).
     var onStageCleared: ((GameStage) -> Void)?
+    /// Called at every wave start with the continuous difficulty wave
+    /// (ContentView persists the best wave reached).
+    var onWaveReached: ((Int) -> Void)?
     var onExitToMenu: (() -> Void)?
+
+    // Options (set by ContentView from the persisted settings)
+    /// Graphics = Low: fewer particles and mist layers.
+    var lowGraphics = false
+    /// Screen Shake toggle from Options.
+    var screenShakeEnabled = true
 
     private enum Phase { case fighting, intermission, stageClear, victory, gameOver }
     private var phase: Phase = .fighting
@@ -98,8 +107,9 @@ final class GameScene: SKScene {
         guard !didSetup else { return }
         didSetup = true
 
+        Effects.lowPower = lowGraphics
         backgroundColor = StageTheme.theme(for: stage).skyTop
-        background = ParallaxBackground(size: size, stage: stage)
+        background = ParallaxBackground(size: size, stage: stage, lowGraphics: lowGraphics)
         background.zPosition = -10
         addChild(background)
         addChild(worldNode)
@@ -166,6 +176,7 @@ final class GameScene: SKScene {
 
     private func startWave(_ n: Int) {
         wave = n
+        onWaveReached?(difficultyWave)
         hud.setStageWave(stage: stage.rawValue + 1, wave: n)
         phase = .fighting
         let diff = difficultyWave
@@ -189,6 +200,7 @@ final class GameScene: SKScene {
         b.zPosition = 5
         worldNode.addChild(b)
         boss = b
+        AudioEngine.shared.roar()
         hud.showBossBar(true)
         hud.setBossHP(fraction: 1)
     }
@@ -527,6 +539,7 @@ extension GameScene {
                 playerCooldown = 1.0 / stats.fireRate
                 let muzzle = hero.muzzlePosition(in: worldNode)
                 fireBullet(from: muzzle, angle: angle, damage: stats.rifleDamage)
+                AudioEngine.shared.shot()
                 hero.playRecoil()
                 Effects.muzzleFlash(at: muzzle, angle: angle, in: worldNode)
             }
@@ -543,6 +556,7 @@ extension GameScene {
             let muzzle = hero.muzzlePosition(in: worldNode)
             fireBullet(from: muzzle, angle: angle + CGFloat.random(in: -0.03...0.03),
                        damage: stats.helperDamage)
+            AudioEngine.shared.shot()
             hero.playRecoil()
             Effects.muzzleFlash(at: muzzle, angle: angle, in: worldNode)
         }
@@ -557,6 +571,7 @@ extension GameScene {
                     turretCooldown = 1.0 / stats.turretFireRate
                     let muzzle = train.turretMuzzlePosition(in: worldNode)
                     fireBullet(from: muzzle, angle: angle, damage: stats.turretDamage)
+                    AudioEngine.shared.shot()
                     Effects.muzzleFlash(at: muzzle, angle: angle, in: worldNode)
                 }
             }
@@ -606,6 +621,7 @@ extension GameScene {
             if !consumed, let boss = boss, pos.distance(to: boss.position) < boss.radius {
                 consumed = true
                 Effects.hitSparks(at: pos, in: worldNode)
+                AudioEngine.shared.hit()
                 if boss.takeDamage(bullet.damage) { bossDied = true }
             }
             if !consumed {
@@ -625,6 +641,7 @@ extension GameScene {
                     if pos.distance(to: spider.position) < spider.radius {
                         consumed = true
                         Effects.hitSparks(at: pos, in: worldNode)
+                        AudioEngine.shared.hit()
                         if spider.takeDamage(bullet.damage) { deadSpiders.append(spider) }
                         break
                     }
@@ -648,6 +665,7 @@ extension GameScene {
         spiders.removeAll { $0 === spider }
         removeWebLine(for: spider)
         Effects.deathPuff(at: spider.position, in: worldNode)
+        AudioEngine.shared.death()
         dropGem(at: spider.position, value: spider.gemValue)
         spider.removeFromParent()
     }
@@ -655,6 +673,7 @@ extension GameScene {
     private func killBoss() {
         guard let boss = boss else { return }
         Effects.explosion(at: boss.position, in: worldNode)
+        AudioEngine.shared.death()
         shake(magnitude: 9, duration: 0.5)
         dropGem(at: boss.position, value: 60)
         boss.removeFromParent()
@@ -682,6 +701,7 @@ extension GameScene {
             SKAction.run { [weak self] in
                 guard let self = self else { return }
                 Effects.gemSparkle(at: target, in: self)
+                AudioEngine.shared.gem()
             }
         ]))
     }
@@ -689,6 +709,7 @@ extension GameScene {
     private func damageTrain(_ amount: Double) {
         guard phase == .fighting else { return }
         trainHP -= amount
+        Haptics.impact()
         hud.setTrainHP(current: trainHP, max: stats.maxTrainHP)
         train.playHitFeedback()
         shake(magnitude: 2.5, duration: 0.18)
@@ -741,7 +762,7 @@ extension GameScene {
         hud.setTrainHP(current: trainHP, max: stats.maxTrainHP)
         hud.showBossBar(false)
         background.removeFromParent()
-        background = ParallaxBackground(size: size, stage: stage)
+        background = ParallaxBackground(size: size, stage: stage, lowGraphics: lowGraphics)
         background.zPosition = -10
         background.speed = isGamePaused ? 0 : 1
         addChild(background)
@@ -797,7 +818,8 @@ extension GameScene {
         showOverlay(title: "PAUSED", titleColor: UIColor(hex: 0xEAF1FF),
                     info: "Wave \(wave) — the spiders wait for no one.",
                     buttons: [("▶  RESUME", "btn_resume", UIColor(hex: 0x2E7D5B)),
-                              ("MENU", "btn_menu", UIColor(hex: 0x3A4A66))])
+                              ("↻  RESTART", "btn_restart", UIColor(hex: 0x8A5A2E)),
+                              ("QUIT TO MENU", "btn_menu", UIColor(hex: 0x3A4A66))])
     }
 
     private func resumeGame() {
@@ -834,15 +856,17 @@ extension GameScene {
         let dim = SKSpriteNode(color: UIColor.black.withAlphaComponent(0.55), size: size)
         dim.position = CGPoint(x: size.width / 2, y: size.height / 2)
         overlay.addChild(dim)
-        let panel = UIBuilder.panel(size: CGSize(width: 540, height: 330),
+        // Taller panels when there are more than two buttons (pause menu).
+        let extraHeight = CGFloat(max(0, buttons.count - 2)) * 76
+        let panel = UIBuilder.panel(size: CGSize(width: 540, height: 330 + extraHeight),
                                     fill: UIColor(hex: 0x1B2436), alpha: 0.97)
         panel.position = CGPoint(x: size.width / 2, y: size.height / 2)
         overlay.addChild(panel)
         let titleLabel = UIBuilder.label(title, size: 31, color: titleColor)
-        titleLabel.position = CGPoint(x: 0, y: 104)
+        titleLabel.position = CGPoint(x: 0, y: 104 + extraHeight / 2)
         panel.addChild(titleLabel)
         let infoLabel = UIBuilder.label(info, size: 20, color: UIColor(hex: 0xEAF1FF), bold: false)
-        infoLabel.position = CGPoint(x: 0, y: 56)
+        infoLabel.position = CGPoint(x: 0, y: 56 + extraHeight / 2)
         panel.addChild(infoLabel)
         for (index, button) in buttons.enumerated() {
             let node = UIBuilder.button(title: button.0, size: CGSize(width: 280, height: 56),
@@ -878,6 +902,7 @@ extension GameScene {
     // MARK: Screen shake
 
     private func shake(magnitude: CGFloat, duration: Double) {
+        guard screenShakeEnabled else { return }
         if duration >= shakeDuration || shakeTime <= 0 {
             shakeMagnitude = magnitude
             shakeDuration = duration

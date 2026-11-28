@@ -68,6 +68,8 @@ final class ParallaxBackground: SKNode {
 
     let stage: GameStage
     let theme: StageTheme
+    /// Options → Graphics = Low: fewer drifting mist layers.
+    let lowGraphics: Bool
 
     private let sceneSize: CGSize
     private var starTiles: [SKSpriteNode] = []
@@ -82,9 +84,10 @@ final class ParallaxBackground: SKNode {
     private let nearSpeed: CGFloat = 72
     static let groundSpeed: CGFloat = 150
 
-    init(size: CGSize, stage: GameStage) {
+    init(size: CGSize, stage: GameStage, lowGraphics: Bool = false) {
         self.sceneSize = size
         self.stage = stage
+        self.lowGraphics = lowGraphics
         self.theme = StageTheme.theme(for: stage)
         super.init()
         buildSky()
@@ -209,7 +212,8 @@ final class ParallaxBackground: SKNode {
     }
 
     private func buildMist() {
-        for i in 0..<theme.mistCount {
+        let count = lowGraphics ? max(2, theme.mistCount / 2) : theme.mistCount
+        for i in 0..<count {
             let mist = SKSpriteNode(texture: TextureFactory.radialGlow(color: theme.mistColor, key: "mist", size: 300))
             mist.size = CGSize(width: CGFloat.random(in: 420...640), height: CGFloat.random(in: 60...100))
             mist.position = CGPoint(x: CGFloat(i) * 380 + CGFloat.random(in: 0...120),

@@ -2,7 +2,40 @@
 
 A 2D side-view train-defense shooter for iPhone (landscape), built with a
 SwiftUI shell hosting a SpriteKit scene. All artwork is **procedural** —
-every texture is drawn in code at runtime, so the project has zero image assets.
+every texture is drawn in code at runtime, so the project has zero image
+assets. (Audio is the one exception: seven small generated sound files,
+see below.)
+
+## v2.1 — menus & audio
+
+- **Main menu:** a spooky-cute night scene — dark gradient, a big glowing
+  moon, spider-web corners, a spider swaying on its thread, drifting mist —
+  with the title in an eerie purple/green glow and buttons for **START,
+  ONLINE, OPTIONS, HOW TO PLAY, QUIT**. It also shows your hero, your best
+  wave reached and how many stages you've unlocked, plus a
+  "v2.1 • by AbdDev" footer. QUIT asks first, then fades out and exits.
+  START opens the lobby (name, stage, team, colors) restyled as dark
+  translucent cards with purple accents.
+- **Online (front-end only):** your personal invite code (`DT-XXXXXX`,
+  generated once and persisted), an **Invite Friends** share button, and a
+  friends list — paste a friend's code (plus an optional name) to store it
+  locally; entries can be deleted. Real online matches are **not** faked:
+  they activate with Game Center once the Apple Developer account exists,
+  and the screen says exactly that.
+- **Options (all persisted):**
+  - *Music* on/off + volume, *Sound Effects* on/off + volume — applied live.
+  - *Graphics* High/Low — Low halves particle bursts (hit sparks, gem
+    sparkles, …) and mist layers.
+  - *Haptics* on/off (train-damage buzz, menu taps), *Screen Shake* on/off.
+  - *Reset Progress* (with confirmation) clears stage unlocks and the best
+    wave; name, colors, friends and settings are kept.
+- **Audio:** `AudioEngine` (AVFoundation) loops `music.m4a` from the menu
+  and plays pooled one-shot effects — `shot.wav` (throttled to ~12/sec),
+  `hit.wav`, `gem.wav`, `death.wav`, `roar.wav` (boss spawn) and
+  `click.wav` (menu taps). Files live in `NightTrain/Audio/` and are wired
+  into the app bundle as resources.
+- **In-game pause** now offers Resume / Restart / Quit to Menu, and the best
+  wave you reach is recorded on the main menu.
 
 ## The game
 
@@ -49,15 +82,18 @@ every stage, spawning minions until it is destroyed.
   - *Fire Rate* (+0.8 shots/second)
   - *Train Armor* (+40 max HP and repairs 40)
   - *Wagon Turret* (an auto-gun on the cab roof, 3 levels)
-- **❚❚ button** (top right) pauses. If the train's HP reaches zero, it's over —
-  restart the stage from Wave 1 or return to the menu.
+- **❚❚ button** (top right) pauses — Resume, Restart or Quit to Menu.
+  If the train's HP reaches zero, it's over — restart the stage from
+  Wave 1 or return to the menu.
 
 ## Project layout
 
 | File | What it does |
 | --- | --- |
 | `NightTrainApp.swift` | App entry point |
-| `ContentView.swift` | SwiftUI shell: lobby (name, team size, per-hero colors, stage select), SpriteView host |
+| `ContentView.swift` | SwiftUI shell: main menu, lobby (name, team size, per-hero colors, stage select), Online front-end (invite code + friends), Options, How to Play, SpriteView host |
+| `AudioEngine.swift` | AVFoundation audio: looping music + pooled SFX, persisted settings, haptics helper |
+| `Audio/` | Generated audio resources: `music.m4a`, `shot.wav`, `hit.wav`, `gem.wav`, `death.wav`, `roar.wav`, `click.wav` |
 | `GameScene.swift` | Game orchestration: stages/waves, spawning, combat, venom, collisions, panels |
 | `GameColors.swift` | The 12 pastel fur colors, the 3 stages, shared palette |
 | `Hero.swift` | One hero: procedural body, aiming rifle, name tag, bobbing + recoil |
@@ -72,7 +108,8 @@ every stage, spawning minions until it is destroyed.
 - Bundle ID: `com.abddev.nighttrain` · Display name: **Death Train**
 - Deployment target: iOS 17 · Swift 5 · SpriteKit + SwiftUI only, no dependencies
 - Collisions are manual distance checks (no physics engine)
-- Lobby choices (team, colors, name) and stage unlocks persist in UserDefaults
+- Lobby choices (team, colors, name), stage unlocks, best wave, options and
+  the friends list persist in UserDefaults
 
 ## Building
 

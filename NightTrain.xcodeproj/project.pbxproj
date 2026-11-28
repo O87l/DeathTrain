@@ -20,6 +20,14 @@
 		CC000000000000000000000B /* HUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000B /* HUD.swift */; };
 		CC000000000000000000000C /* Upgrades.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000C /* Upgrades.swift */; };
 		CC000000000000000000000D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000E /* Assets.xcassets */; };
+		CC000000000000000000000E /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000F /* AudioEngine.swift */; };
+		CC000000000000000000000F /* music.m4a in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000010 /* music.m4a */; };
+		CC0000000000000000000010 /* shot.wav in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000011 /* shot.wav */; };
+		CC0000000000000000000011 /* hit.wav in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000012 /* hit.wav */; };
+		CC0000000000000000000012 /* gem.wav in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000013 /* gem.wav */; };
+		CC0000000000000000000013 /* death.wav in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000014 /* death.wav */; };
+		CC0000000000000000000014 /* roar.wav in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000015 /* roar.wav */; };
+		CC0000000000000000000015 /* click.wav in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000016 /* click.wav */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +45,14 @@
 		BB000000000000000000000C /* Upgrades.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Upgrades.swift; sourceTree = "<group>"; };
 		BB000000000000000000000D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BB000000000000000000000E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BB000000000000000000000F /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
+		BB0000000000000000000010 /* music.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = music.m4a; sourceTree = "<group>"; };
+		BB0000000000000000000011 /* shot.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = shot.wav; sourceTree = "<group>"; };
+		BB0000000000000000000012 /* hit.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = hit.wav; sourceTree = "<group>"; };
+		BB0000000000000000000013 /* gem.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = gem.wav; sourceTree = "<group>"; };
+		BB0000000000000000000014 /* death.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = death.wav; sourceTree = "<group>"; };
+		BB0000000000000000000015 /* roar.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = roar.wav; sourceTree = "<group>"; };
+		BB0000000000000000000016 /* click.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = click.wav; sourceTree = "<group>"; };
 		AA0000000000000000000006 /* NightTrain.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NightTrain.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -82,10 +98,26 @@
 				BB000000000000000000000A /* Effects.swift */,
 				BB000000000000000000000B /* HUD.swift */,
 				BB000000000000000000000C /* Upgrades.swift */,
+				BB000000000000000000000F /* AudioEngine.swift */,
+				AA0000000000000000000011 /* Audio */,
 				BB000000000000000000000E /* Assets.xcassets */,
 				BB000000000000000000000D /* Info.plist */,
 			);
 			path = NightTrain;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000011 /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000000000000000000010 /* music.m4a */,
+				BB0000000000000000000011 /* shot.wav */,
+				BB0000000000000000000012 /* hit.wav */,
+				BB0000000000000000000013 /* gem.wav */,
+				BB0000000000000000000014 /* death.wav */,
+				BB0000000000000000000015 /* roar.wav */,
+				BB0000000000000000000016 /* click.wav */,
+			);
+			path = Audio;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -146,6 +178,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				CC000000000000000000000D /* Assets.xcassets in Resources */,
+				CC000000000000000000000F /* music.m4a in Resources */,
+				CC0000000000000000000010 /* shot.wav in Resources */,
+				CC0000000000000000000011 /* hit.wav in Resources */,
+				CC0000000000000000000012 /* gem.wav in Resources */,
+				CC0000000000000000000013 /* death.wav in Resources */,
+				CC0000000000000000000014 /* roar.wav in Resources */,
+				CC0000000000000000000015 /* click.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -168,6 +207,7 @@
 				CC000000000000000000000A /* Effects.swift in Sources */,
 				CC000000000000000000000B /* HUD.swift in Sources */,
 				CC000000000000000000000C /* Upgrades.swift in Sources */,
+				CC000000000000000000000E /* AudioEngine.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
