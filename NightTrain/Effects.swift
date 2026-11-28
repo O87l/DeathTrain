@@ -559,7 +559,7 @@ enum Effects {
     static func deathPuff(at position: CGPoint, in parent: SKNode) {
         burst(in: parent, at: position, texture: TextureFactory.softCircle(),
               color: UIColor(hex: 0x4A4258), count: 10, speed: 90, lifetime: 0.55,
-              scale: 0.5, blend: .normal, duration: 0.7)
+              scale: 0.5, blend: .alpha, duration: 0.7)
     }
 
     /// Big fiery burst for the boss / train destruction.

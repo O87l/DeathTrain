@@ -12,7 +12,7 @@ final class SpiderNode: SKNode {
     var state: State
     var hp: Double
     let maxHp: Double
-    var speed: CGFloat
+    var moveSpeed: CGFloat
     /// Where this spider stops to bite the train.
     var biteX: CGFloat = 786
     var biteDamage: Double = 4
@@ -30,7 +30,7 @@ final class SpiderNode: SKNode {
         self.kind = kind
         self.hp = hp
         self.maxHp = hp
-        self.speed = speed
+        self.moveSpeed = speed
         self.state = (kind == .web) ? .descending : .crawling
 
         body = SKSpriteNode(texture: TextureFactory.spiderBody())

@@ -368,7 +368,7 @@ extension GameScene {
                 }
             case .crawling:
                 if spider.position.x > spider.biteX + 1 {
-                    spider.position.x -= spider.speed * fdt
+                    spider.position.x -= spider.moveSpeed * fdt
                     if spider.position.x <= spider.biteX {
                         spider.position.x = spider.biteX
                         spider.state = .biting
@@ -389,7 +389,7 @@ extension GameScene {
     private func updateBoss(dt: Double) {
         guard let boss = boss else { return }
         if boss.position.x > boss.stopX {
-            boss.position.x -= boss.speed * CGFloat(dt)
+            boss.position.x -= boss.moveSpeed * CGFloat(dt)
         } else {
             boss.minionTimer += dt
             if boss.minionTimer >= 4.5 && spiders.count < 7 {

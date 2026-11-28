@@ -158,8 +158,8 @@ final class HUDNode: SKNode {
         waveLabel.text = "WAVE \(wave)"
     }
 
-    func setTrainHP(current: Double, max: Double) {
-        let fraction = max(0, current / max)
+    func setTrainHP(current: Double, max maximum: Double) {
+        let fraction = max(0, current / maximum)
         hpFill.size.width = (hpMaxWidth - 64) * CGFloat(fraction)
         hpFill.color = fraction > 0.5 ? UIColor(hex: 0x7ED67E)
                        : (fraction > 0.25 ? UIColor(hex: 0xFFC46B) : UIColor(hex: 0xFF6B5E))

@@ -7,7 +7,7 @@ final class BossNode: SKNode {
 
     var hp: Double
     let maxHp: Double
-    var speed: CGFloat = 26
+    var moveSpeed: CGFloat = 26
     /// Collision radius for the scene's manual distance checks.
     let radius: CGFloat = 138
     /// X position where the boss stops advancing.
