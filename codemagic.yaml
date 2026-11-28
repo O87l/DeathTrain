@@ -1,0 +1,29 @@
+workflows:
+  night-train-ipa:
+    name: Death Train — Unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build unsigned archive
+        script: |
+          set -e
+          xcodebuild archive \
+            -project NightTrain.xcodeproj \
+            -scheme NightTrain \
+            -configuration Release \
+            -archivePath build/ios/archive/NightTrain.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO
+      - name: Package IPA
+        script: |
+          set -e
+          rm -rf Payload DeathTrain.ipa
+          mkdir -p Payload
+          cp -R build/ios/archive/NightTrain.xcarchive/Products/Applications/NightTrain.app Payload/
+          zip -qry DeathTrain.ipa Payload
+          ls -lh DeathTrain.ipa
+    artifacts:
+      - DeathTrain.ipa

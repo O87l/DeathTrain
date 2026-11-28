@@ -1,0 +1,182 @@
+import SpriteKit
+import Foundation
+
+/// The four upgrade tracks, bought with gems between waves.
+enum UpgradeKind: CaseIterable {
+    case damage, fireRate, armor, turret
+
+    var title: String {
+        switch self {
+        case .damage:  return "Rifle Damage"
+        case .fireRate: return "Fire Rate"
+        case .armor:   return "Train Armor"
+        case .turret:  return "Wagon Turret"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .damage:  return "+4 damage per shot"
+        case .fireRate: return "+0.8 shots / second"
+        case .armor:   return "+40 max HP & repair 40"
+        case .turret:  return "Auto-gun on the cab roof"
+        }
+    }
+
+    var maxLevel: Int {
+        switch self {
+        case .damage:  return 12
+        case .fireRate: return 10
+        case .armor:   return 10
+        case .turret:  return 3
+        }
+    }
+
+    /// Gem cost to go from `level` to `level + 1`.
+    func cost(fromLevel level: Int) -> Int {
+        let base: Double
+        let growth: Double
+        switch self {
+        case .damage:  base = 15; growth = 1.55
+        case .fireRate: base = 20; growth = 1.60
+        case .armor:   base = 25; growth = 1.60
+        case .turret:  base = 50; growth = 1.90
+        }
+        return Int((base * pow(growth, Double(level))).rounded())
+    }
+
+    /// Node name used by the panel's buy buttons.
+    var buttonName: String { "buy_\(self)" }
+}
+
+/// Player progression, derived stats computed from upgrade levels.
+struct PlayerStats {
+    var damageLevel = 0
+    var fireRateLevel = 0
+    var armorLevel = 0
+    var turretLevel = 0
+
+    func level(of kind: UpgradeKind) -> Int {
+        switch kind {
+        case .damage:  return damageLevel
+        case .fireRate: return fireRateLevel
+        case .armor:   return armorLevel
+        case .turret:  return turretLevel
+        }
+    }
+
+    mutating func apply(_ kind: UpgradeKind) {
+        switch kind {
+        case .damage:  damageLevel += 1
+        case .fireRate: fireRateLevel += 1
+        case .armor:   armorLevel += 1
+        case .turret:  turretLevel += 1
+        }
+    }
+
+    var rifleDamage: Double { 10 + Double(damageLevel) * 4 }
+    var fireRate: Double { 4.0 + Double(fireRateLevel) * 0.8 }        // shots / second
+    var maxTrainHP: Double { 100 + Double(armorLevel) * 40 }
+    var helperDamage: Double { 6 + Double(damageLevel) * 1.5 }
+    var helperFireRate: Double { 1.2 }                                 // shots / second
+    var turretDamage: Double { 8 + Double(turretLevel) * 3 }
+    var turretFireRate: Double { turretLevel == 0 ? 0 : 1.4 + Double(turretLevel) * 0.7 }
+}
+
+/// Full-screen panel shown between waves: spend gems, then start the next wave.
+/// Buttons are named nodes ("buy_<kind>", "next_wave"); GameScene hit-tests
+/// them at scene level and calls back into `refresh`/`show`/`hide`.
+final class UpgradePanel: SKNode {
+
+    private let gemsLabel: SKLabelNode
+    private var rows: [UpgradeKind: (level: SKLabelNode, cost: SKLabelNode, button: SKNode)] = [:]
+
+    init(size: CGSize) {
+        gemsLabel = UIBuilder.label("💎 0", size: 22, color: Palette.gemCore)
+        super.init()
+
+        let dim = SKSpriteNode(color: UIColor.black.withAlphaComponent(0.45), size: size)
+        dim.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        dim.zPosition = -1
+        addChild(dim)
+
+        let panel = UIBuilder.panel(size: CGSize(width: 660, height: 500),
+                                    fill: UIColor(hex: 0x182238), alpha: 0.96)
+        panel.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        addChild(panel)
+
+        let title = UIBuilder.label("WAVE CLEARED!", size: 34, color: UIColor(hex: 0xFFE9A8))
+        title.position = CGPoint(x: 0, y: 208)
+        panel.addChild(title)
+
+        gemsLabel.position = CGPoint(x: 0, y: 168)
+        panel.addChild(gemsLabel)
+
+        // One row per upgrade track
+        let kinds = UpgradeKind.allCases
+        for (index, kind) in kinds.enumerated() {
+            let y = 108 - CGFloat(index) * 76
+            let nameLabel = UIBuilder.label(kind.title, size: 22)
+            nameLabel.horizontalAlignmentMode = .left
+            nameLabel.position = CGPoint(x: -300, y: y + 12)
+            panel.addChild(nameLabel)
+            let subLabel = UIBuilder.label(kind.subtitle, size: 15,
+                                           color: UIColor(hex: 0x9FB4D8), bold: false)
+            subLabel.horizontalAlignmentMode = .left
+            subLabel.position = CGPoint(x: -300, y: y - 14)
+            panel.addChild(subLabel)
+            let levelLabel = UIBuilder.label("Lv 0", size: 18, color: UIColor(hex: 0xC9D6F2))
+            levelLabel.position = CGPoint(x: 92, y: y)
+            panel.addChild(levelLabel)
+            let button = UIBuilder.button(title: "", size: CGSize(width: 150, height: 48),
+                                          fill: UIColor(hex: 0x2E7D5B), name: kind.buttonName, fontSize: 19)
+            button.position = CGPoint(x: 218, y: y)
+            panel.addChild(button)
+            let costLabel = UIBuilder.label("", size: 19)
+            costLabel.position = CGPoint(x: 218, y: y + 1)
+            panel.addChild(costLabel)
+            rows[kind] = (levelLabel, costLabel, button)
+        }
+
+        let next = UIBuilder.button(title: "NEXT WAVE ▶", size: CGSize(width: 280, height: 58),
+                                    fill: UIColor(hex: 0xB3541E), name: "next_wave", fontSize: 24)
+        next.position = CGPoint(x: 0, y: -212)
+        panel.addChild(next)
+
+        zPosition = 200
+        isHidden = true
+    }
+
+    required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
+
+    func refresh(stats: PlayerStats, gems: Int) {
+        gemsLabel.text = "💎 \(gems)"
+        for (kind, row) in rows {
+            let level = stats.level(of: kind)
+            row.level.text = "Lv \(level)"
+            if level >= kind.maxLevel {
+                row.cost.text = "MAX"
+                row.button.alpha = 0.45
+            } else {
+                let cost = kind.cost(fromLevel: level)
+                row.cost.text = "💎 \(cost)"
+                row.button.alpha = gems >= cost ? 1.0 : 0.45
+            }
+        }
+    }
+
+    func show(stats: PlayerStats, gems: Int) {
+        refresh(stats: stats, gems: gems)
+        isHidden = false
+        alpha = 0
+        setScale(0.96)
+        run(SKAction.group([
+            SKAction.fadeIn(withDuration: 0.22),
+            SKAction.scale(to: 1.0, duration: 0.22)
+        ]))
+    }
+
+    func hide() {
+        isHidden = true
+    }
+}

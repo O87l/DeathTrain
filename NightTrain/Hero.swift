@@ -1,0 +1,99 @@
+import SpriteKit
+
+/// One fuzzy hero standing in the wagon. The body is a single generated texture
+/// per fur color; the rifle is a separate group so it can aim and recoil.
+final class HeroNode: SKNode {
+
+    let fur: HeroColor
+    let isPlayer: Bool
+
+    private let body: SKSpriteNode
+    private let gunGroup = SKNode()
+    private let muzzleTip = SKNode()
+    private var bobPhase: CGFloat = 0
+
+    /// Heroes are ~120pt tall in the scene.
+    static let displayHeight: CGFloat = 122
+
+    init(fur: HeroColor, isPlayer: Bool) {
+        self.fur = fur
+        self.isPlayer = isPlayer
+        let tex = TextureFactory.hero(fur: fur)
+        body = SKSpriteNode(texture: tex)
+        // Texture is 150x170pt; scale to the display height.
+        let scale = HeroNode.displayHeight / 170.0
+        body.size = CGSize(width: 150 * scale, height: HeroNode.displayHeight)
+        super.init()
+
+        addChild(body)
+
+        // --- Rifle (points +x by default) ---
+        gunGroup.position = CGPoint(x: 26, y: -8)
+        let stock = SKShapeNode(rectOf: CGSize(width: 26, height: 9), cornerRadius: 3)
+        stock.fillColor = Palette.woodMid
+        stock.strokeColor = Palette.woodDark
+        stock.lineWidth = 1
+        stock.position = CGPoint(x: 2, y: -2)
+        stock.zRotation = -0.10
+        gunGroup.addChild(stock)
+        let barrel = SKShapeNode(rectOf: CGSize(width: 46, height: 5), cornerRadius: 2)
+        barrel.fillColor = Palette.ironMid
+        barrel.strokeColor = Palette.ironDark
+        barrel.lineWidth = 1
+        barrel.position = CGPoint(x: 34, y: 1)
+        gunGroup.addChild(barrel)
+        let grip = SKShapeNode(rectOf: CGSize(width: 7, height: 12), cornerRadius: 2)
+        grip.fillColor = Palette.woodDark
+        grip.strokeColor = Palette.woodDark
+        grip.position = CGPoint(x: 14, y: -7)
+        gunGroup.addChild(grip)
+        muzzleTip.position = CGPoint(x: 58, y: 1)
+        gunGroup.addChild(muzzleTip)
+        gunGroup.zPosition = 3
+        addChild(gunGroup)
+
+        startBobbing()
+    }
+
+    required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) not used") }
+
+    private func startBobbing() {
+        bobPhase = CGFloat.random(in: 0...(2 * .pi))
+        let up = SKAction.moveBy(x: 0, y: 3.5, duration: 0.85)
+        up.timingMode = .easeInEaseOut
+        let down = SKAction.moveBy(x: 0, y: -3.5, duration: 0.85)
+        down.timingMode = .easeInEaseOut
+        body.run(SKAction.repeatForever(SKAction.sequence([up, down])))
+    }
+
+    /// Aim the rifle toward a scene-space angle (radians, 0 = +x). Clamped so the
+    /// gun never points backwards through the hero.
+    func aim(angle: CGFloat) {
+        let clamped = min(1.05, max(-0.55, angle))
+        gunGroup.zRotation = clamped
+    }
+
+    /// Current aim angle of the rifle.
+    var aimAngle: CGFloat { gunGroup.zRotation }
+
+    /// World (scene) position of the muzzle tip — bullets spawn here.
+    func muzzlePosition(in scene: SKNode) -> CGPoint {
+        muzzleTip.convert(CGPoint.zero, to: scene)
+    }
+
+    /// Small kick: gun snaps back and the body squashes for a frame.
+    func playRecoil() {
+        gunGroup.removeAction(forKey: "recoil")
+        let kick = SKAction.sequence([
+            SKAction.moveBy(x: -5, y: 0, duration: 0.035),
+            SKAction.moveBy(x: 5, y: 0, duration: 0.09)
+        ])
+        gunGroup.run(kick, withKey: "recoil")
+        body.removeAction(forKey: "squash")
+        let squash = SKAction.sequence([
+            SKAction.scaleX(to: 0.96, y: 1.03, duration: 0.04),
+            SKAction.scaleX(to: 1.0, y: 1.0, duration: 0.10)
+        ])
+        body.run(squash, withKey: "squash")
+    }
+}
