@@ -22,6 +22,8 @@ final class GameScene: SKScene {
     /// (ContentView persists the best wave reached).
     var onWaveReached: ((Int) -> Void)?
     var onExitToMenu: (() -> Void)?
+    var demoMode = false
+    private var demoPanelTimer: Double = 0
 
     // Options (set by ContentView from the persisted settings)
     /// Graphics = Low: fewer particles and mist layers.
@@ -141,7 +143,7 @@ final class GameScene: SKScene {
         addChild(vignette)
 
         registerAppStateObservers()
-        startWave(1)
+        startWave(demoMode ? 4 : 1)
     }
 
     private func buildHeroes() {
@@ -410,6 +412,19 @@ extension GameScene {
         train.update(dt: fdt, worldSpeed: ParallaxBackground.groundSpeed)
         updateShake(dt: dt)
 
+        if demoMode {
+            if phase == .fighting, let hero = heroes.first {
+                isTouching = true
+                if let target = nearestEnemyPosition(to: hero.position, maxRange: 1400) { touchPoint = target }
+                demoPanelTimer = 0
+            } else if phase == .intermission {
+                demoPanelTimer += dt
+                if demoPanelTimer > 2.5 { upgradePanel.hide(); startWave(wave + 1) }
+            } else if phase == .stageClear {
+                demoPanelTimer += dt
+                if demoPanelTimer > 2.5 { nextStage() }
+            }
+        }
         guard phase == .fighting else { return }
 
         updateSpawning(dt: dt)
@@ -732,6 +747,7 @@ extension GameScene {
     }
 
     private func damageTrain(_ amount: Double) {
+        if demoMode { return }
         guard phase == .fighting else { return }
         trainHP -= amount
         Haptics.impact()

@@ -1,0 +1,65 @@
+name: Capture v2.2 in-game screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [v2-demo]
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    name: Simulator screenshots
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build for simulator
+        run: |
+          set -e
+          xcodebuild build \
+            -project NightTrain.xcodeproj \
+            -scheme NightTrain \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: Boot simulator, run demo, capture screens
+        run: |
+          set -e
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import sys, json
+          d = json.load(sys.stdin)
+          for runtime, devs in d['devices'].items():
+              for dev in devs:
+                  if 'iPhone' in dev['name'] and dev.get('isAvailable', True):
+                      print(dev['udid']); sys.exit(0)
+          ")
+          echo "Simulator: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install booted build/dd/Build/Products/Debug-iphonesimulator/NightTrain.app
+          xcrun simctl launch booted com.abddev.nighttrain -demoAutoplay
+          sleep 12
+          xcrun simctl io booted screenshot shot1.png
+          sleep 25
+          xcrun simctl io booted screenshot shot2.png
+          sleep 30
+          xcrun simctl io booted screenshot shot3.png
+          sleep 30
+          xcrun simctl io booted screenshot shot4.png
+          ls -lh shot*.png
+
+      - name: Publish screenshots release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create screens-v2 shot1.png shot2.png shot3.png shot4.png \
+            --title "Death Train v2.2 — in-game screens (art overhaul)" \
+            --notes "Real in-game screenshots of the v2.2 art overhaul, captured on an iOS Simulator in demo autoplay mode (starts at wave 4, boss on wave 5)." \
+          || gh release upload screens-v2 shot1.png shot2.png shot3.png shot4.png --clobber

@@ -227,7 +227,10 @@ struct ContentView: View {
         }
         .background(Color(red: 0.03, green: 0.02, blue: 0.08))
         .statusBarHidden(true)
-        .onAppear { AudioEngine.shared.startMusic() }
+        .onAppear {
+            AudioEngine.shared.startMusic()
+            if ProcessInfo.processInfo.arguments.contains("-demoAutoplay") { store.startGame() }
+        }
     }
 }
 
@@ -252,6 +255,7 @@ private struct GameView: View {
         gameScene.onWaveReached = { wave in
             DispatchQueue.main.async { store.recordWave(wave) }
         }
+        gameScene.demoMode = ProcessInfo.processInfo.arguments.contains("-demoAutoplay")
         gameScene.onExitToMenu = {
             DispatchQueue.main.async { store.exitToMenu() }
         }
