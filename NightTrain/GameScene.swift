@@ -38,6 +38,10 @@ final class GameScene: SKScene {
 
     // Layers
     private let worldNode = SKNode()
+    /// Train + heroes live in this group (v3): on a boss wave the whole group
+    /// surges +190pt right so the Death Spider can chase from behind.
+    /// worldNode's own position stays owned by the screen shake.
+    private let trainGroup = SKNode()
     private var background: ParallaxBackground!
     private var train: TrainNode!
     private var heroes: [HeroNode] = []          // heroes[0] is the player
@@ -57,6 +61,8 @@ final class GameScene: SKScene {
         var velocity: CGVector
         var damage: Double
         var traveled: CGFloat
+        /// Cannon shells only: shove applied on hit (spiders 26pt, boss ~30%).
+        var knockback: CGFloat = 0
     }
     private var bullets: [Bullet] = []
     private var spiders: [SpiderNode] = []
@@ -70,6 +76,13 @@ final class GameScene: SKScene {
         var targetX: CGFloat
     }
     private var venomBlobs: [VenomBlob] = []
+
+    // Weapon drops (v3): the player's equipped special weapon and the one
+    // live golden crate pickup magneting toward him.
+    private var currentWeapon: WeaponKind = .rifle
+    private var weaponPickup: SKNode?
+    private var weaponPickupKind: WeaponKind = .rifle
+    private var weaponPickupAge: Double = 0
 
     private var spidersToSpawn = 0
     private var spawnTimer: Double = 0
@@ -117,7 +130,8 @@ final class GameScene: SKScene {
         addChild(worldNode)
 
         train = TrainNode()
-        worldNode.addChild(train)
+        trainGroup.addChild(train)
+        worldNode.addChild(trainGroup)
         buildHeroes()
 
         hud = HUDNode(size: size)
@@ -165,7 +179,7 @@ final class GameScene: SKScene {
             if isPlayer {
                 hero.showName(playerName.isEmpty ? "YOU" : playerName)
             }
-            worldNode.addChild(hero)
+            trainGroup.addChild(hero)
             heroes.append(hero)
         }
     }
@@ -212,13 +226,21 @@ final class GameScene: SKScene {
 
     private func spawnBoss() {
         let b = BossNode(hp: 850 + Double(difficultyWave) * 130)
-        b.position = CGPoint(x: 1580, y: 336)
+        // v3: the boss comes from BEHIND. It spawns off the left edge flipped,
+        // so its face/boiler front points right, toward the wagon's rear.
+        b.position = CGPoint(x: -320, y: 336)
+        b.xScale = -1
         b.zPosition = 5
         worldNode.addChild(b)
         boss = b
         AudioEngine.shared.roar()
         hud.showBossBar(true)
         hud.setBossHP(fraction: 1)
+        // The train surges ahead to open up the chase space behind it.
+        trainGroup.removeAction(forKey: "bossShift")
+        let shift = SKAction.moveTo(x: 190, duration: 1.6)
+        shift.timingMode = .easeInEaseOut
+        trainGroup.run(shift, withKey: "bossShift")
     }
 
     /// Weighted type pick; stronger types unlock as the run progresses.
@@ -279,8 +301,10 @@ final class GameScene: SKScene {
     }
 
     private func spawnMinion(from boss: BossNode) {
+        // Minions still pour in from the front (right), even though their
+        // master now chases from behind.
         let spider = SpiderNode(kind: .crawler, hp: waveSpiderHP * 0.8, speed: waveSpiderSpeed + 6)
-        spider.position = CGPoint(x: boss.position.x - 130, y: GameScene.spiderGroundY)
+        spider.position = CGPoint(x: 1420 + CGFloat.random(in: 0...120), y: GameScene.spiderGroundY)
         spider.gemValue = 1
         spider.zPosition = 5
         worldNode.addChild(spider)
@@ -309,7 +333,7 @@ final class GameScene: SKScene {
         let title = UIBuilder.label(isBoss ? "☠ WAVE \(wave) ☠" : "WAVE \(wave)", size: 54,
                                     color: isBoss ? UIColor(hex: 0xFF9A8A) : UIColor(hex: 0xEAF1FF))
         banner.addChild(title)
-        let sub = UIBuilder.label(isBoss ? "The Death Spider approaches…" : "\(stage.displayName) — defend the train!",
+        let sub = UIBuilder.label(isBoss ? "The Death Spider is chasing you from behind!" : "\(stage.displayName) — defend the train!",
                                   size: 22, color: UIColor(hex: 0x9FB4D8), bold: false)
         sub.position = CGPoint(x: 0, y: -46)
         banner.addChild(sub)
@@ -433,6 +457,7 @@ extension GameScene {
         updateVenom(dt: dt, fdt: fdt)
         updateFiring(dt: dt)
         updateBullets(dt: dt, fdt: fdt)
+        updateWeaponPickup(dt: dt)
 
         if spidersToSpawn == 0 && spiders.isEmpty && boss == nil {
             waveCleared()
@@ -467,22 +492,25 @@ extension GameScene {
                 spider.position.y -= 640 * fdt
                 if spider.position.y <= GameScene.spiderGroundY {
                     spider.position.y = GameScene.spiderGroundY
-                    spider.biteX = min(786, max(170, spider.position.x))
+                    // biteX is kept in train space; convert the landing spot.
+                    spider.biteX = min(786, max(170, spider.position.x - trainGroup.position.x))
                     spider.state = .crawling
                     spider.setShadowVisible(true)
                 }
             case .crawling:
+                // The bite line rides with the train group (boss-wave surge).
+                let biteLine = spider.biteX + trainGroup.position.x
                 if spider.kind == .spitter && spider.position.x <= spider.stopX {
                     spider.state = .ranged
-                } else if spider.position.x > spider.biteX + 1 {
+                } else if spider.position.x > biteLine + 1 {
                     spider.position.x -= spider.moveSpeed * fdt
                     if spider.kind == .speeder {
                         // Weave up and down while charging in
                         spider.zigzagPhase += dt * 9
                         spider.position.y = GameScene.spiderGroundY + CGFloat(sin(spider.zigzagPhase)) * 9
                     }
-                    if spider.position.x <= spider.biteX {
-                        spider.position.x = spider.biteX
+                    if spider.position.x <= biteLine {
+                        spider.position.x = biteLine
                         spider.position.y = GameScene.spiderGroundY
                         spider.state = .biting
                     }
@@ -497,20 +525,70 @@ extension GameScene {
                     lobVenom(from: spider)
                 }
             case .biting:
-                spider.biteTimer += dt
-                if spider.biteTimer >= 0.6 {
-                    spider.biteTimer = 0
-                    damageTrain(spider.biteDamage)
+                // If the train surged or slid away (boss chase), the spider
+                // walks back into biting range instead of chewing thin air.
+                if spider.position.x > spider.biteX + trainGroup.position.x + 30 {
+                    spider.state = .crawling
+                } else {
+                    spider.biteTimer += dt
+                    if spider.biteTimer >= 0.6 {
+                        spider.biteTimer = 0
+                        damageTrain(spider.biteDamage)
+                    }
                 }
             }
         }
     }
 
+    /// The v3 chase: the flipped boss enters from the left, hovers behind the
+    /// wagon (its boiler front ~50pt off the wagon's rear), lunges in to bite,
+    /// then falls back. Sustained fire shoves it backwards (knockbackOffset);
+    /// below 35% HP it enrages — faster lunges, fiercer eyes.
     private func updateBoss(dt: Double) {
         guard let boss = boss else { return }
-        if boss.position.x > boss.stopX {
-            boss.position.x -= boss.moveSpeed * CGFloat(dt)
-        } else {
+        let fdt = CGFloat(dt)
+        let shift = trainGroup.position.x
+        // Sustained fire shoves the chaser back; it claws the distance back.
+        boss.knockbackOffset = min(0, boss.knockbackOffset + (boss.enraged ? 30 : 20) * fdt)
+        // Hover point: the flipped front (~198pt right of the boss centre)
+        // sits just behind the wagon's rear edge (x=112 in train space).
+        let hoverX = shift - 135 + boss.knockbackOffset
+        if !boss.enraged && boss.hpFraction < 0.35 {
+            boss.setEnraged()
+            AudioEngine.shared.roar()
+        }
+        switch boss.chaseState {
+        case .entering:
+            boss.position.x += 150 * fdt
+            if boss.position.x >= hoverX {
+                boss.position.x = hoverX
+                boss.chaseState = .hovering
+                boss.lungeTimer = Double.random(in: 3.5...5.0)
+            }
+        case .hovering:
+            // Drift back to the hover point (this is where knockback shows),
+            // bobbing via the body's own idle action, counting down to a lunge.
+            let dx = hoverX - boss.position.x
+            let step = 95 * fdt
+            boss.position.x += abs(dx) < step ? dx : (dx > 0 ? step : -step)
+            boss.lungeTimer -= dt
+            if boss.lungeTimer <= 0 { boss.chaseState = .lunging }
+        case .lunging:
+            boss.position.x += 265 * fdt
+            if boss.position.x + 198 >= 112 + shift - 4 {
+                damageTrain(boss.biteDamage)
+                shake(magnitude: 4, duration: 0.25)
+                boss.chaseState = .retreating
+            }
+        case .retreating:
+            boss.position.x -= 130 * fdt
+            if boss.position.x <= hoverX + 4 {
+                boss.chaseState = .hovering
+                boss.lungeTimer = boss.enraged ? Double.random(in: 2.2...3.2)
+                                              : Double.random(in: 3.5...5.0)
+            }
+        }
+        if boss.chaseState != .entering {
             boss.minionTimer += dt
             if boss.minionTimer >= 4.5 && spiders.count < 7 {
                 boss.minionTimer = 0
@@ -531,7 +609,7 @@ extension GameScene {
         node.position = CGPoint(x: spider.position.x - 34, y: spider.position.y + 28)
         node.zPosition = 18
         worldNode.addChild(node)
-        let targetX = CGFloat.random(in: 240...740)
+        let targetX = CGFloat.random(in: 240...740) + trainGroup.position.x
         let flightTime: CGFloat = 0.95
         let gravity: CGFloat = 620
         let vx = (targetX - node.position.x) / flightTime
@@ -561,17 +639,16 @@ extension GameScene {
 
     private func updateFiring(dt: Double) {
         // Player hero: fires toward the current touch point while touching.
+        // Positions are compared in scene space (the train group may be
+        // shifted right during a boss chase).
         playerCooldown -= dt
         if isTouching, let hero = heroes.first {
-            let angle = atan2(touchPoint.y - hero.position.y, touchPoint.x - hero.position.x)
+            let heroPos = hero.convert(CGPoint.zero, to: self)
+            let angle = atan2(touchPoint.y - heroPos.y, touchPoint.x - heroPos.x)
             hero.aim(angle: angle)
             if playerCooldown <= 0 {
-                playerCooldown = 1.0 / stats.fireRate
-                let muzzle = hero.muzzlePosition(in: worldNode)
-                fireBullet(from: muzzle, angle: angle, damage: stats.rifleDamage)
-                AudioEngine.shared.shot()
-                hero.playRecoil()
-                Effects.muzzleFlash(at: muzzle, angle: angle, in: worldNode)
+                playerCooldown = (1.0 / stats.fireRate) * currentWeapon.intervalMultiplier
+                firePlayerWeapon(from: hero, angle: angle)
             }
         }
         // Helper heroes: auto-fire at the nearest enemy, slower rate.
@@ -579,9 +656,10 @@ extension GameScene {
             helperCooldowns[i] -= dt
             guard helperCooldowns[i] <= 0 else { continue }
             let hero = heroes[i]
-            guard let target = nearestEnemyPosition(to: hero.position, maxRange: 980) else { continue }
+            let heroPos = hero.convert(CGPoint.zero, to: worldNode)
+            guard let target = nearestEnemyPosition(to: heroPos, maxRange: 980) else { continue }
             helperCooldowns[i] = (1.0 / stats.helperFireRate) * Double.random(in: 0.9...1.15)
-            let angle = atan2(target.y - hero.position.y, target.x - hero.position.x)
+            let angle = atan2(target.y - heroPos.y, target.x - heroPos.x)
             hero.aim(angle: angle)
             let muzzle = hero.muzzlePosition(in: worldNode)
             fireBullet(from: muzzle, angle: angle + CGFloat.random(in: -0.03...0.03),
@@ -593,8 +671,8 @@ extension GameScene {
         // Wagon turret (upgrade): auto-fires from the cab roof.
         if stats.turretLevel > 0 {
             turretCooldown -= dt
-            if let target = nearestEnemyPosition(to: TrainNode.turretBasePos, maxRange: 1050) {
-                let base = TrainNode.turretBasePos
+            let base = train.convert(TrainNode.turretBasePos, to: worldNode)
+            if let target = nearestEnemyPosition(to: base, maxRange: 1050) {
                 let angle = atan2(target.y - base.y, target.x - base.x)
                 train.aimTurret(angle: angle)
                 if turretCooldown <= 0 {
@@ -605,6 +683,37 @@ extension GameScene {
                     Effects.muzzleFlash(at: muzzle, angle: angle, in: worldNode)
                 }
             }
+        }
+    }
+
+    /// Fires the player's currently equipped weapon (v3 drops). Weapon
+    /// multipliers stack on the upgrade stats; helpers never use these.
+    private func firePlayerWeapon(from hero: HeroNode, angle: CGFloat) {
+        let muzzle = hero.muzzlePosition(in: worldNode)
+        AudioEngine.shared.shot()
+        hero.playRecoil()
+        Effects.muzzleFlash(at: muzzle, angle: angle, in: worldNode)
+        let baseDamage = stats.rifleDamage
+        switch currentWeapon {
+        case .rifle:
+            fireBullet(from: muzzle, angle: angle, damage: baseDamage)
+        case .scatter:
+            // Five pellets fanned across ±0.16 rad
+            for i in 0..<5 {
+                let spread = -0.16 + 0.32 * CGFloat(i) / 4 + CGFloat.random(in: -0.02...0.02)
+                fireBullet(from: muzzle, angle: angle + spread,
+                           damage: baseDamage * currentWeapon.damageMultiplier,
+                           speed: 1080, size: CGSize(width: 26, height: 6), glowSize: 22)
+            }
+        case .rapid:
+            fireBullet(from: muzzle, angle: angle,
+                       damage: baseDamage * currentWeapon.damageMultiplier)
+        case .cannon:
+            fireBullet(from: muzzle, angle: angle,
+                       damage: baseDamage * currentWeapon.damageMultiplier,
+                       speed: 780, size: CGSize(width: 46, height: 14),
+                       glowColor: UIColor(hex: 0xFF9A3D), glowKey: "explosion",
+                       glowSize: 56, knockback: 26)
         }
     }
 
@@ -622,25 +731,28 @@ extension GameScene {
         return best
     }
 
-    private func fireBullet(from start: CGPoint, angle: CGFloat, damage: Double) {
+    private func fireBullet(from start: CGPoint, angle: CGFloat, damage: Double,
+                            speed: CGFloat = 950,
+                            size bulletSize: CGSize = CGSize(width: 34, height: 8),
+                            glowColor: UIColor = UIColor(hex: 0xFFC46B), glowKey: String = "warm",
+                            glowSize: CGFloat = 30, knockback: CGFloat = 0) {
         let node = SKSpriteNode(texture: TextureFactory.tracer())
-        node.size = CGSize(width: 34, height: 8)
+        node.size = bulletSize
         node.position = start
         node.zRotation = angle
         node.zPosition = 20
         node.blendMode = .add
         // Additive glow halo around the tracer
-        let glow = SKSpriteNode(texture: TextureFactory.radialGlow(color: UIColor(hex: 0xFFC46B), key: "warm"))
-        glow.size = CGSize(width: 30, height: 30)
+        let glow = SKSpriteNode(texture: TextureFactory.radialGlow(color: glowColor, key: glowKey))
+        glow.size = CGSize(width: glowSize, height: glowSize)
         glow.blendMode = .add
         glow.alpha = 0.65
         glow.zPosition = -1
         node.addChild(glow)
         worldNode.addChild(node)
-        let speed: CGFloat = 950
         bullets.append(Bullet(node: node,
                               velocity: CGVector(dx: cos(angle) * speed, dy: sin(angle) * speed),
-                              damage: damage, traveled: 0))
+                              damage: damage, traveled: 0, knockback: knockback))
     }
 
     private func updateBullets(dt: Double, fdt: CGFloat) {
@@ -658,7 +770,12 @@ extension GameScene {
             if !consumed, let boss = boss, pos.distance(to: boss.position) < boss.radius {
                 consumed = true
                 Effects.hitSparks(at: pos, in: worldNode)
+                Effects.bloodBurst(at: pos, in: worldNode)
                 AudioEngine.shared.hit()
+                // Sustained fire shoves the chaser back; heavy shells and
+                // heavy damage shove hardest. Capped so it stays on screen.
+                let push = max(bullet.knockback * 0.3, CGFloat(bullet.damage) * 0.22)
+                boss.knockbackOffset = max(-120, boss.knockbackOffset - push)
                 if boss.takeDamage(bullet.damage) { bossDied = true }
             }
             if !consumed {
@@ -678,7 +795,13 @@ extension GameScene {
                     if pos.distance(to: spider.position) < spider.radius {
                         consumed = true
                         Effects.hitSparks(at: pos, in: worldNode)
+                        Effects.bloodBurst(at: pos, in: worldNode)
                         AudioEngine.shared.hit()
+                        if bullet.knockback > 0 {
+                            // Cannon shells blast spiders back (tanks are rooted)
+                            spider.position.x += bullet.knockback
+                            if spider.state == .biting { spider.state = .crawling }
+                        }
                         if spider.takeDamage(bullet.damage) { deadSpiders.append(spider) }
                         break
                     }
@@ -702,15 +825,18 @@ extension GameScene {
         spiders.removeAll { $0 === spider }
         removeWebLine(for: spider)
         Effects.deathPuff(at: spider.position, in: worldNode)
+        Effects.bloodBurst(at: spider.position, in: worldNode, intensity: 1.8)
         Effects.soulWisps(at: spider.position, in: worldNode)
         AudioEngine.shared.death()
         dropGem(at: spider.position, value: spider.gemValue)
+        maybeDropWeapon(from: spider)
         spider.removeFromParent()
     }
 
     private func killBoss() {
         guard let boss = boss else { return }
         Effects.explosion(at: boss.position, in: worldNode)
+        Effects.bloodBurst(at: boss.position, in: worldNode, intensity: 2.5)
         Effects.soulWisps(at: boss.position, in: worldNode)
         AudioEngine.shared.death()
         shake(magnitude: 9, duration: 0.5)
@@ -718,6 +844,132 @@ extension GameScene {
         boss.removeFromParent()
         self.boss = nil
         hud.showBossBar(false)
+        // The chase is over: the train eases back to its normal position.
+        trainGroup.removeAction(forKey: "bossShift")
+        let back = SKAction.moveTo(x: 0, duration: 1.2)
+        back.timingMode = .easeInEaseOut
+        trainGroup.run(back, withKey: "bossShift")
+    }
+
+    // MARK: Weapon drops
+
+    /// On a spider's death: 10% chance (tanks always) to drop a golden weapon
+    /// crate — max one alive at a time.
+    private func maybeDropWeapon(from spider: SpiderNode) {
+        guard weaponPickup == nil else { return }
+        let chance = spider.kind == .tank ? 1.0 : 0.10
+        guard Double.random(in: 0..<1) < chance else { return }
+        let kind = [WeaponKind.scatter, .rapid, .cannon].randomElement()!
+        weaponPickupKind = kind
+        weaponPickupAge = 0
+        let pickup = buildWeaponPickup(kind: kind)
+        pickup.position = CGPoint(x: spider.position.x, y: max(spider.position.y, 250))
+        pickup.zPosition = 60
+        worldNode.addChild(pickup)
+        weaponPickup = pickup
+    }
+
+    /// A glowing golden crate with a per-weapon gun silhouette and name label.
+    private func buildWeaponPickup(kind: WeaponKind) -> SKNode {
+        let node = SKNode()
+        let glow = SKSpriteNode(texture: TextureFactory.radialGlow(color: UIColor(hex: 0xFFC46B), key: "warm"))
+        glow.size = CGSize(width: 120, height: 120)
+        glow.blendMode = .add
+        glow.alpha = 0.55
+        glow.zPosition = -1
+        node.addChild(glow)
+        let pulse = SKAction.sequence([
+            SKAction.fadeAlpha(to: 0.3, duration: 0.6),
+            SKAction.fadeAlpha(to: 0.6, duration: 0.6)
+        ])
+        glow.run(SKAction.repeatForever(pulse))
+        let inner = SKNode()
+        node.addChild(inner)
+        let crate = SKShapeNode(rectOf: CGSize(width: 56, height: 40), cornerRadius: 6)
+        crate.fillColor = UIColor(hex: 0x8A6A1F)
+        crate.strokeColor = Palette.brassLight
+        crate.lineWidth = 2.5
+        inner.addChild(crate)
+        // Gun silhouette: barrel count/length differs per weapon
+        let path = CGMutablePath()
+        switch kind {
+        case .scatter:   // twin barrels
+            path.addRect(CGRect(x: -20, y: 2, width: 38, height: 4))
+            path.addRect(CGRect(x: -20, y: -4, width: 38, height: 4))
+            path.addRect(CGRect(x: -25, y: -3, width: 8, height: 8))
+        case .rapid:     // long barrel + box magazine
+            path.addRect(CGRect(x: -22, y: 0, width: 44, height: 4))
+            path.addRect(CGRect(x: 2, y: -10, width: 5, height: 10))
+            path.addRect(CGRect(x: -25, y: -2, width: 7, height: 7))
+        case .cannon:    // one fat barrel
+            path.addRect(CGRect(x: -20, y: -3, width: 36, height: 9))
+            path.addRect(CGRect(x: -26, y: -4, width: 8, height: 11))
+        case .rifle:
+            path.addRect(CGRect(x: -20, y: 0, width: 38, height: 4))
+        }
+        let gun = SKShapeNode(path: path)
+        gun.fillColor = UIColor(hex: 0x2B2118)
+        gun.strokeColor = .clear
+        gun.position = CGPoint(x: 0, y: 2)
+        gun.zPosition = 1
+        inner.addChild(gun)
+        let label = UIBuilder.label(kind.displayName, size: 15, color: UIColor(hex: 0xFFE9A8))
+        label.position = CGPoint(x: 0, y: 36)
+        inner.addChild(label)
+        let bob = SKAction.sequence([
+            SKAction.moveBy(x: 0, y: 6, duration: 0.7),
+            SKAction.moveBy(x: 0, y: -6, duration: 0.7)
+        ])
+        bob.timingMode = .easeInEaseOut
+        inner.run(SKAction.repeatForever(bob))
+        return node
+    }
+
+    /// After a short pause the crate magnets to the player hero; on arrival
+    /// the weapon equips (replacing the current one) with a banner + sounds.
+    private func updateWeaponPickup(dt: Double) {
+        guard let pickup = weaponPickup, let hero = heroes.first else { return }
+        weaponPickupAge += dt
+        guard weaponPickupAge > 0.7 else { return }
+        let target = hero.convert(CGPoint.zero, to: worldNode)
+        let pos = pickup.position
+        let dx = target.x - pos.x
+        let dy = target.y - pos.y
+        let dist = hypot(dx, dy)
+        if dist < 42 {
+            pickup.removeFromParent()
+            weaponPickup = nil
+            equipWeapon(weaponPickupKind)
+            return
+        }
+        let step = min(540 * CGFloat(dt), dist)
+        pickup.position = CGPoint(x: pos.x + dx / dist * step, y: pos.y + dy / dist * step)
+    }
+
+    private func equipWeapon(_ kind: WeaponKind) {
+        currentWeapon = kind
+        hud.setWeapon(kind.displayName)
+        AudioEngine.shared.gem()
+        AudioEngine.shared.click()
+        showWeaponBanner(kind)
+    }
+
+    /// Center banner announcing the new weapon (same pattern as wave banners).
+    private func showWeaponBanner(_ kind: WeaponKind) {
+        let banner = SKNode()
+        banner.zPosition = 150
+        banner.position = CGPoint(x: size.width / 2, y: size.height / 2 + 40)
+        let title = UIBuilder.label("\(kind.displayName)!", size: 40, color: UIColor(hex: 0xFFE9A8))
+        banner.addChild(title)
+        banner.alpha = 0
+        banner.setScale(0.85)
+        addChild(banner)
+        banner.run(SKAction.sequence([
+            SKAction.group([SKAction.fadeIn(withDuration: 0.25), SKAction.scale(to: 1.0, duration: 0.25)]),
+            SKAction.wait(forDuration: 0.9),
+            SKAction.fadeOut(withDuration: 0.35),
+            SKAction.removeFromParent()
+        ]))
     }
 
     private func dropGem(at position: CGPoint, value: Int) {
@@ -799,6 +1051,8 @@ extension GameScene {
         overlayNode?.removeFromParent()
         overlayNode = nil
         clearField()
+        trainGroup.removeAllActions()
+        trainGroup.position = .zero
         trainHP = stats.maxTrainHP
         hud.setTrainHP(current: trainHP, max: stats.maxTrainHP)
         hud.showBossBar(false)
@@ -831,6 +1085,8 @@ extension GameScene {
         venomBlobs.removeAll()
         boss?.removeFromParent()
         boss = nil
+        weaponPickup?.removeFromParent()
+        weaponPickup = nil
     }
 
     private func buyUpgrade(_ kind: UpgradeKind) {
@@ -929,6 +1185,10 @@ extension GameScene {
         background.speed = 1
         clearField()
         hud.showBossBar(false)
+        trainGroup.removeAllActions()
+        trainGroup.position = .zero
+        currentWeapon = .rifle
+        hud.setWeapon(WeaponKind.rifle.displayName)
         stats = PlayerStats()
         train.setTurretOwned(false)
         gems = 0

@@ -1167,6 +1167,7 @@ private struct HowToPlayView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         missionCard
+                        weaponsCard
                         legendCard
                     }
                     .padding(.bottom, 6)
@@ -1185,8 +1186,21 @@ private struct HowToPlayView: View {
             helpRow("🚂", "Protect the train — bites and venom splashes cost HP. At zero HP, the run is over.")
             helpRow("💎", "Spiders drop gems. Collect them and spend them between waves.")
             helpRow("⬆️", "Upgrades: Rifle Damage, Fire Rate, Train Armor (+repair) and the Wagon Turret.")
-            helpRow("☠️", "Every 5th wave, the Death Spider boss attacks. Kill it to clear the stage.")
+            helpRow("🧰", "Golden crates drop from dead spiders (tanks always drop one) — grab the new weapon inside!")
+            helpRow("☠️", "Every 5th wave, the Death Spider boss chases you from behind. Kill it to clear the stage.")
             helpRow("🏆", "Clear all 3 stages to win — then keep riding in Endless Mode.")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .menuCard()
+    }
+
+    private var weaponsCard: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            sectionTitle("WEAPONS YOU CAN FIND")
+            helpRow("🔫", "RIFLE — your trusty starter. Steady damage, steady pace.")
+            helpRow("💥", "SCATTERGUN — five pellets in a wide fan. Slow, but shreds up close.")
+            helpRow("⚡", "RAPID FIRE — a bullet hose. Half damage per shot, more than double the speed.")
+            helpRow("🧨", "HAND CANNON — huge glowing shells that blast spiders back. Very slow, very heavy.")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .menuCard()

@@ -6,6 +6,39 @@ every texture is drawn in code at runtime, so the project has zero image
 assets. (Audio is the one exception: seven small generated sound files,
 see below.)
 
+## v3 — the chase update
+
+- **The boss chases you now:** the Death Spider no longer blocks the track
+  ahead — it comes from **behind**. On a boss wave the whole train (train +
+  heroes, in a new `trainGroup` layer) surges +190pt ahead, and the flipped
+  boss enters from the left, hovers behind the wagon, and **lunges in to
+  bite** every few seconds. Sustained fire shoves it back; below 35% HP it
+  enrages (faster lunges, red-burning eyes). When it dies, the train eases
+  back to its normal position. Minions still pour in from the front.
+- **Brutality:** bullet hits now burst **dark crimson blood** (bigger bursts
+  on death), and the boss texture is meaner — glowing red mouth interior,
+  bigger fangs over a row of lower teeth, extra shell spikes, pale scars,
+  angrier brows.
+- **Horror atmosphere:** every stage's sky is ~25% darker, mist and ground
+  fog are thicker (+1 fog bank), the vignette bites harder at the edges and
+  the top moonlight wash is dimmer. The corner webs are gone.
+- **Wagon roof:** the open wagon gets an arched canopy on slim posts, with a
+  warm lantern hanging at its centre over the heroes.
+- **Train design pass:** side pipe runs on the boiler, a flanged brass dome,
+  a slatted dark-iron cowcatcher, a round brass **"13"** plate on the cab,
+  darker thicker chimney smoke, and a larger headlamp glow.
+- **Hero redesign:** hooded costume with two round ears, **open eyes** with
+  determined brows and a shout mouth, an ammo belt across the torso, dark
+  boots, and a rifle with a magazine and longer barrel. Heroes now **face
+  their aim direction** (they flip when shooting left at the boss). All 12
+  fur colors were deepened into dusk versions (same hues, moodier).
+- **Weapon drops:** dead spiders have a 10% chance (tanks: always) to drop
+  a **golden weapon crate** that magnets to your hero: **SCATTERGUN**
+  (5-pellet fan), **RAPID FIRE** (bullet hose) or **HAND CANNON** (huge
+  knockback shells). Player only, replaces the current weapon, no expiry.
+  The HUD shows the equipped weapon under the gem counter, and How to Play
+  has a weapons legend.
+
 ## v2.1 — menus & audio
 
 - **Main menu:** a spooky-cute night scene — dark gradient, a big glowing
@@ -44,14 +77,15 @@ drop from webs, tank through bullets and spit venom to wreck the train; the
 heroes shoot them down, collect the gems they drop, and spend those gems on
 upgrades between waves. The run crosses **3 stages of 5 waves each**, and the
 **Death Spider** — a giant spider fused with a locomotive boiler — closes
-every stage, spawning minions until it is destroyed.
+every stage by chasing the train from behind, lunging at the wagon and
+spawning minions until it is destroyed.
 
 - **Team size 1–4:** in the lobby you pick SOLO, DUO, TRIO or SQUAD. Your
   hero always rides at the front of the wagon; the other slots are AI
   teammates who auto-fire. Smaller teams face slightly weaker, slower
   spiders, so Solo stays fair.
 - **Per-hero colors:** tap any hero in the lobby and assign its fur color
-  from **12 muted pastels** (Dusty Blue, Dusty Pink, Sage Green, Lavender,
+  from **12 muted dusk colors** (Dusty Blue, Dusty Pink, Sage Green, Lavender,
   Peach, Butter Yellow, Dusty Teal, Muted Coral, Lilac Grey, Pale Olive,
   Powder Rose, Muted Sky — no white, no black, no vivid colors). Duplicates
   are allowed; choices persist between launches.
@@ -71,7 +105,7 @@ every stage, spawning minions until it is destroyed.
   dense fog. Stages unlock in order (progress persists); clearing Stage 3
   shows the Victory panel, with an option to keep riding in endless waves.
 - **Train:** dark-iron steam locomotive with brass bands, a glowing front
-  lantern and a lit cab, pulling one long open wagon.
+  lantern and a lit cab, pulling one long wagon with a canopy roof.
 
 ## Controls
 

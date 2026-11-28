@@ -64,6 +64,7 @@ enum UIBuilder {
 final class HUDNode: SKNode {
 
     private let gemsLabel: SKLabelNode
+    private let weaponLabel: SKLabelNode
     private let waveLabel: SKLabelNode
     private let hpFill: SKSpriteNode
     private let hpText: SKLabelNode
@@ -85,6 +86,13 @@ final class HUDNode: SKNode {
         gemsLabel.horizontalAlignmentMode = .left
         gemsLabel.position = CGPoint(x: -38, y: 0)
         gemPanel.addChild(gemsLabel)
+
+        // --- Current weapon (under the gem counter, brass-framed) ---
+        let weaponPanel = UIBuilder.panel(size: CGSize(width: 158, height: 34),
+                                          fill: UIColor(hex: 0x141C2C), alpha: 0.78, cornerRadius: 12)
+        weaponPanel.position = CGPoint(x: 92, y: size.height - 82)
+        weaponLabel = UIBuilder.label("🔫 RIFLE", size: 16, color: UIColor(hex: 0xFFE9A8))
+        weaponPanel.addChild(weaponLabel)
 
         // --- Wave (top-center) ---
         waveLabel = UIBuilder.label("WAVE 1", size: 30)
@@ -164,6 +172,7 @@ final class HUDNode: SKNode {
 
         super.init()
         addChild(gemPanel)
+        addChild(weaponPanel)
         addChild(waveLabel)
         addChild(hpPanel)
         addChild(bossBarGroup)
@@ -178,6 +187,11 @@ final class HUDNode: SKNode {
 
     func setGems(_ value: Int) {
         gemsLabel.text = "\(value)"
+    }
+
+    /// Current weapon name under the gem counter (v3 weapon drops).
+    func setWeapon(_ name: String) {
+        weaponLabel.text = "🔫 \(name)"
     }
 
     func setWave(_ wave: Int) {

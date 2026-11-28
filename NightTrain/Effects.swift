@@ -585,8 +585,8 @@ enum TextureFactory {
                 radialGradient(ctx,
                                colors: [UIColor.black.withAlphaComponent(0),
                                         UIColor.black.withAlphaComponent(0),
-                                        UIColor.black.withAlphaComponent(0.38)],
-                               locations: [0, 0.62, 1],
+                                        UIColor.black.withAlphaComponent(0.52)],
+                               locations: [0, 0.55, 1],
                                center: CGPoint(x: sz.width / 2, y: sz.height / 2),
                                radius: sz.width * 0.62)
             }
@@ -598,7 +598,7 @@ enum TextureFactory {
         cached("topLight-\(Int(size.width))x\(Int(size.height))") {
             makeTexture(size: size) { ctx, sz in
                 linearGradient(ctx,
-                               colors: [UIColor(hex: 0xBFD9E8).withAlphaComponent(0.13),
+                               colors: [UIColor(hex: 0xBFD9E8).withAlphaComponent(0.07),
                                         UIColor(hex: 0xBFD9E8).withAlphaComponent(0)],
                                locations: [0, 1],
                                from: CGPoint(x: 0, y: 0), to: CGPoint(x: 0, y: sz.height * 0.55))
@@ -662,19 +662,38 @@ enum TextureFactory {
 
     // MARK: - Characters
 
-    /// The fuzzy hero, drawn for one fur color. One soft hooded body, face = light
-    /// oval window, happy closed eyes, open smile, rosy cheeks, little arms and feet.
+    /// The hero in its hooded costume (v3, toward the approved mockup):
+    /// two round ears on the hood, a cream face with OPEN eyes and determined
+    /// brows, a shout mouth, an ammo belt across the torso and dark boots.
     static func hero(fur: HeroColor) -> SKTexture {
         cached("hero-\(fur.rawValue)") {
             makeTexture(size: CGSize(width: 150, height: 170)) { ctx, _ in
                 let furColor = fur.uiColor
                 let dark = fur.darker
-                // Feet
-                ctx.setFillColor(dark.cgColor)
-                ctx.addEllipse(in: CGRect(x: 34, y: 148, width: 34, height: 16))
-                ctx.fillPath()
-                ctx.addEllipse(in: CGRect(x: 82, y: 148, width: 34, height: 16))
-                ctx.fillPath()
+                // Two round ears peeking over the top of the hood (drawn first,
+                // so the body blob overlaps their lower halves)
+                for ex in [46, 104] as [CGFloat] {
+                    ctx.addEllipse(in: CGRect(x: ex - 14, y: 10, width: 28, height: 28))
+                    ctx.setFillColor(furColor.cgColor)
+                    ctx.fillPath()
+                    ctx.addEllipse(in: CGRect(x: ex - 14, y: 10, width: 28, height: 28))
+                    ctx.setStrokeColor(dark.cgColor)
+                    ctx.setLineWidth(2.5)
+                    ctx.strokePath()
+                    ctx.addEllipse(in: CGRect(x: ex - 7, y: 17, width: 14, height: 14))
+                    ctx.setFillColor(dark.withAlphaComponent(0.55).cgColor)
+                    ctx.fillPath()
+                }
+                // Boots (dark, with a pale sole line)
+                for bx in [34, 82] as [CGFloat] {
+                    let boot = UIBezierPath(roundedRect: CGRect(x: bx, y: 145, width: 34, height: 18),
+                                            cornerRadius: 6)
+                    ctx.addPath(boot.cgPath)
+                    ctx.setFillColor(UIColor(hex: 0x2B2320).cgColor)
+                    ctx.fillPath()
+                    ctx.setFillColor(UIColor(hex: 0x57493C).cgColor)
+                    ctx.fill(CGRect(x: bx + 3, y: 158, width: 28, height: 4))
+                }
                 // Arms (slightly darker ellipses at the sides, angled)
                 for (cx, angle) in [(CGFloat(16), CGFloat(-0.35)), (CGFloat(134), CGFloat(0.35))] {
                     ctx.saveGState()
@@ -720,6 +739,32 @@ enum TextureFactory {
                 ctx.setStrokeColor(dark.cgColor)
                 ctx.setLineWidth(3)
                 ctx.strokePath()
+                // Ammo belt: a dark diagonal strap across the torso with
+                // gold bullet ticks, clipped to the body silhouette
+                ctx.saveGState()
+                ctx.addPath(path)
+                ctx.clip()
+                let beltFrom = CGPoint(x: 30, y: 106)
+                let beltTo = CGPoint(x: 120, y: 148)
+                ctx.setStrokeColor(UIColor(hex: 0x3A2C1E).cgColor)
+                ctx.setLineWidth(12)
+                ctx.setLineCap(.butt)
+                ctx.move(to: beltFrom)
+                ctx.addLine(to: beltTo)
+                ctx.strokePath()
+                ctx.setFillColor(Palette.brassLight.cgColor)
+                let beltAngle = atan2(beltTo.y - beltFrom.y, beltTo.x - beltFrom.x)
+                for i in 0..<6 {
+                    let t = 0.14 + CGFloat(i) * 0.145
+                    let bx = beltFrom.x + (beltTo.x - beltFrom.x) * t
+                    let by = beltFrom.y + (beltTo.y - beltFrom.y) * t
+                    ctx.saveGState()
+                    ctx.translateBy(x: bx, y: by)
+                    ctx.rotate(by: beltAngle)
+                    ctx.fill(CGRect(x: -2.2, y: -5, width: 4.4, height: 10))
+                    ctx.restoreGState()
+                }
+                ctx.restoreGState()
                 // Face oval (the window in the hood)
                 let faceRect = CGRect(x: 33, y: 44, width: 84, height: 64)
                 ctx.addEllipse(in: faceRect)
@@ -729,30 +774,40 @@ enum TextureFactory {
                 ctx.setStrokeColor(Palette.faceOutline.withAlphaComponent(0.6).cgColor)
                 ctx.setLineWidth(2)
                 ctx.strokePath()
-                // Cheeks
-                ctx.setFillColor(Palette.cheek.withAlphaComponent(0.55).cgColor)
-                ctx.addEllipse(in: CGRect(x: 40, y: 84, width: 17, height: 10))
+                // Cheeks (subtle)
+                ctx.setFillColor(Palette.cheek.withAlphaComponent(0.38).cgColor)
+                ctx.addEllipse(in: CGRect(x: 41, y: 85, width: 15, height: 9))
                 ctx.fillPath()
-                ctx.addEllipse(in: CGRect(x: 93, y: 84, width: 17, height: 10))
+                ctx.addEllipse(in: CGRect(x: 94, y: 85, width: 15, height: 9))
                 ctx.fillPath()
-                // Happy closed eyes (arcs)
-                ctx.setStrokeColor(Palette.eyeDark.cgColor)
-                ctx.setLineWidth(3.4)
-                ctx.setLineCap(.round)
+                // OPEN eyes: white, dark pupil, bright glint
                 for ex in [58, 92] as [CGFloat] {
-                    let eye = UIBezierPath(arcCenter: CGPoint(x: ex, y: 76), radius: 6,
-                                           startAngle: .pi, endAngle: 2 * .pi, clockwise: true)
-                    ctx.addPath(eye.cgPath)
-                    ctx.strokePath()
+                    ctx.addEllipse(in: CGRect(x: ex - 6.5, y: 68, width: 13, height: 15))
+                    ctx.setFillColor(UIColor.white.cgColor)
+                    ctx.fillPath()
+                    ctx.addEllipse(in: CGRect(x: ex - 3.4, y: 72.5, width: 6.8, height: 7.6))
+                    ctx.setFillColor(Palette.eyeDark.cgColor)
+                    ctx.fillPath()
+                    ctx.addEllipse(in: CGRect(x: ex - 2.2, y: 71, width: 2.6, height: 2.6))
+                    ctx.setFillColor(UIColor.white.cgColor)
+                    ctx.fillPath()
                 }
-                // Open smile with tongue
-                ctx.addEllipse(in: CGRect(x: 67, y: 86, width: 16, height: 12))
+                // Determined eyebrows, angled down toward the centre
+                ctx.setStrokeColor(Palette.eyeDark.cgColor)
+                ctx.setLineWidth(3.6)
+                ctx.setLineCap(.round)
+                ctx.move(to: CGPoint(x: 48, y: 59)); ctx.addLine(to: CGPoint(x: 66, y: 65))
+                ctx.strokePath()
+                ctx.move(to: CGPoint(x: 102, y: 59)); ctx.addLine(to: CGPoint(x: 84, y: 65))
+                ctx.strokePath()
+                // Small open shout mouth with tongue
+                ctx.addEllipse(in: CGRect(x: 68, y: 88, width: 14, height: 12))
                 ctx.setFillColor(Palette.mouth.cgColor)
                 ctx.fillPath()
                 ctx.saveGState()
-                ctx.addEllipse(in: CGRect(x: 67, y: 86, width: 16, height: 12))
+                ctx.addEllipse(in: CGRect(x: 68, y: 88, width: 14, height: 12))
                 ctx.clip()
-                ctx.addEllipse(in: CGRect(x: 69, y: 93, width: 12, height: 7))
+                ctx.addEllipse(in: CGRect(x: 70, y: 95, width: 10, height: 6))
                 ctx.setFillColor(Palette.tongue.cgColor)
                 ctx.fillPath()
                 ctx.restoreGState()
@@ -1013,12 +1068,23 @@ enum TextureFactory {
                 ctx.setStrokeColor(UIColor.black.withAlphaComponent(0.35).cgColor)
                 ctx.setLineWidth(3)
                 ctx.strokePath()
+                // Pale scratch scars raked across the shell plates
+                ctx.setStrokeColor(UIColor(hex: 0xD8D2C4).withAlphaComponent(0.20).cgColor)
+                ctx.setLineWidth(3.5)
+                ctx.setLineCap(.round)
+                for (cx, cy, r, a0, a1) in [(CGFloat(310), CGFloat(150), CGFloat(34), CGFloat(-2.4), CGFloat(-1.5)),
+                                            (CGFloat(318), CGFloat(158), CGFloat(40), CGFloat(-2.3), CGFloat(-1.6)),
+                                            (CGFloat(368), CGFloat(196), CGFloat(24), CGFloat(2.6), CGFloat(3.4))] {
+                    ctx.addArc(center: CGPoint(x: cx, y: cy), radius: r,
+                               startAngle: a0, endAngle: a1, clockwise: false)
+                    ctx.strokePath()
+                }
                 // Spikes along the shell's top rim
                 ctx.setFillColor(Palette.ironDark.cgColor)
                 ctx.setStrokeColor(Palette.ironLight.cgColor)
                 ctx.setLineWidth(1.5)
-                for (sx, sy, sw, sh) in [(206, 66, 20, 26), (258, 52, 24, 32), (314, 52, 24, 30),
-                                         (366, 64, 20, 24)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+                for (sx, sy, sw, sh) in [(178, 84, 16, 20), (206, 66, 20, 26), (258, 52, 24, 32), (314, 52, 24, 30),
+                                         (366, 64, 20, 24), (398, 88, 16, 18)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
                     let spike = CGMutablePath()
                     spike.move(to: CGPoint(x: sx, y: sy))
                     spike.addLine(to: CGPoint(x: sx + sw / 2, y: sy - sh))
@@ -1096,23 +1162,45 @@ enum TextureFactory {
                     ctx.setFillColor(UIColor.white.cgColor)
                     ctx.fillPath()
                 }
-                // Angry brows slanting down toward the centre
+                // Angry brows slanting steeply down toward the centre
                 ctx.setStrokeColor(UIColor(hex: 0x120E18).cgColor)
-                ctx.setLineWidth(8)
+                ctx.setLineWidth(10.5)
                 ctx.setLineCap(.round)
-                ctx.move(to: CGPoint(x: 62, y: 74)); ctx.addLine(to: CGPoint(x: 104, y: 90)); ctx.strokePath()
-                ctx.move(to: CGPoint(x: 156, y: 66)); ctx.addLine(to: CGPoint(x: 122, y: 82)); ctx.strokePath()
+                ctx.move(to: CGPoint(x: 58, y: 68)); ctx.addLine(to: CGPoint(x: 106, y: 92)); ctx.strokePath()
+                ctx.move(to: CGPoint(x: 160, y: 60)); ctx.addLine(to: CGPoint(x: 120, y: 84)); ctx.strokePath()
                 // Small red secondary eyes beneath
                 ctx.setFillColor(Palette.spiderEye.cgColor)
                 ctx.addEllipse(in: CGRect(x: 98, y: 128, width: 8, height: 8)); ctx.fillPath()
                 ctx.addEllipse(in: CGRect(x: 120, y: 132, width: 7, height: 7)); ctx.fillPath()
-                // Metal fangs under the boiler
+                // Glowing dark-red mouth interior under the boiler
+                ctx.saveGState()
+                ctx.addEllipse(in: CGRect(x: 28, y: 208, width: 138, height: 54))
+                ctx.clip()
+                radialGradient(ctx,
+                               colors: [UIColor(hex: 0x8A1420).withAlphaComponent(0.9),
+                                        UIColor(hex: 0x4A0A10).withAlphaComponent(0.95),
+                                        UIColor(hex: 0x2A0508).withAlphaComponent(1)],
+                               locations: [0, 0.55, 1],
+                               center: CGPoint(x: 96, y: 234), radius: 72)
+                ctx.restoreGState()
+                // Row of lower teeth pointing up from the jaw line
+                ctx.setFillColor(UIColor(hex: 0xCFC9BC).cgColor)
+                ctx.setStrokeColor(UIColor.black.withAlphaComponent(0.3).cgColor)
+                ctx.setLineWidth(1.2)
+                for tx in stride(from: CGFloat(46), through: CGFloat(148), by: 14.5) {
+                    let tooth = CGMutablePath()
+                    tooth.move(to: CGPoint(x: tx, y: 258)); tooth.addLine(to: CGPoint(x: tx + 5, y: 240)); tooth.addLine(to: CGPoint(x: tx + 10, y: 258))
+                    tooth.closeSubpath()
+                    ctx.addPath(tooth); ctx.fillPath()
+                    ctx.addPath(tooth); ctx.strokePath()
+                }
+                // Big upper fangs hanging over the mouth
                 ctx.setFillColor(UIColor(hex: 0xCFC9BC).cgColor)
                 ctx.setStrokeColor(UIColor.black.withAlphaComponent(0.3).cgColor)
                 ctx.setLineWidth(1.5)
-                for fx in [62, 94] as [CGFloat] {
+                for fx in [54, 90, 124] as [CGFloat] {
                     let fang = CGMutablePath()
-                    fang.move(to: CGPoint(x: fx, y: 222)); fang.addLine(to: CGPoint(x: fx + 8, y: 250)); fang.addLine(to: CGPoint(x: fx + 17, y: 222))
+                    fang.move(to: CGPoint(x: fx, y: 220)); fang.addLine(to: CGPoint(x: fx + 9, y: 264)); fang.addLine(to: CGPoint(x: fx + 19, y: 220))
                     fang.closeSubpath()
                     ctx.addPath(fang); ctx.fillPath()
                     ctx.addPath(fang); ctx.strokePath()
@@ -1193,6 +1281,18 @@ enum Effects {
         burst(in: parent, at: position, texture: TextureFactory.softCircle(),
               color: UIColor(hex: 0xFFB347), count: 7, speed: 190, lifetime: 0.3,
               scale: 0.16, gravity: -500, duration: 0.4)
+    }
+
+    /// Dark crimson blood burst when a spider or the boss is hit / killed.
+    /// Non-additive droplets under gravity; `intensity` scales the count
+    /// (deaths pass ~1.8). Halved again on Low graphics via `burst`.
+    static func bloodBurst(at position: CGPoint, in parent: SKNode, intensity: CGFloat = 1) {
+        burst(in: parent, at: position, texture: TextureFactory.softCircle(),
+              color: UIColor(hex: 0x7E1220), count: Int(9 * intensity), speed: 185, lifetime: 0.42,
+              scale: 0.20, gravity: -720, blend: .alpha, duration: 0.55)
+        burst(in: parent, at: position, texture: TextureFactory.softCircle(),
+              color: UIColor(hex: 0xA31624), count: Int(5 * intensity), speed: 115, lifetime: 0.5,
+              scale: 0.30, gravity: -720, blend: .alpha, duration: 0.6)
     }
 
     /// Teal sparkles when a gem is collected.
