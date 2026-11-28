@@ -25,6 +25,7 @@ jobs:
           xcodebuild archive \
             -project NightTrain.xcodeproj \
             -scheme NightTrain \
+            -destination 'generic/platform=iOS' \
             -configuration Release \
             -archivePath build/ios/archive/NightTrain.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
