@@ -91,7 +91,6 @@ final class ParallaxBackground: SKNode {
     private var mists: [SKSpriteNode] = []
     /// Slow independent drifters: haze bands, ground fog, grass tufts.
     private var drifters: [(node: SKSpriteNode, speed: CGFloat, span: CGFloat)] = []
-    private var fgPines: [SKSpriteNode] = []
 
     private let starSpeed: CGFloat = 5
     private let ridgeSpeed: CGFloat = 14
@@ -99,7 +98,6 @@ final class ParallaxBackground: SKNode {
     private let midSpeed: CGFloat = 45
     private let mistSpeed: CGFloat = 13
     private let nearSpeed: CGFloat = 72
-    private let fgSpeed: CGFloat = 172
     static let groundSpeed: CGFloat = 150
 
     init(size: CGSize, stage: GameStage, lowGraphics: Bool = false) {
@@ -398,21 +396,11 @@ final class ParallaxBackground: SKNode {
         }
     }
 
-    /// Fastest layer: oversized near-black pines towering past the frame and
-    /// grass tufts along the bottom edge. (Inside the background node, so the
-    /// silhouettes frame the scene from behind the train.)
+    /// Grass tufts along the bottom edge on the fastest layer.
+    /// (Oversized foreground pines were removed in v2.2.1 — at 400pt+ they
+    /// rendered as giant angular shards crossing the play area.)
     private func buildForeground() {
         let fgColor = UIColor(hex: 0x050D14)
-        for i in 0..<3 {
-            let pine = SKSpriteNode(texture: TextureFactory.pine(color: fgColor, key: "fg"))
-            let h = CGFloat.random(in: 400...480)
-            pine.size = CGSize(width: h * (120.0 / 220.0), height: h)
-            pine.anchorPoint = CGPoint(x: 0.5, y: 0)
-            pine.position = CGPoint(x: 200 + CGFloat(i) * 1250, y: -46)
-            pine.zPosition = -5
-            addChild(pine)
-            fgPines.append(pine)
-        }
         for i in 0..<7 {
             let tuft = SKSpriteNode(texture: TextureFactory.grassTuft(color: fgColor, key: "fg"))
             let w = CGFloat.random(in: 64...104)
@@ -434,7 +422,6 @@ final class ParallaxBackground: SKNode {
         scrollScenery(farLayer, speed: farSpeed, dt: dt) { self.scenerySpacing(far: true) }
         scrollScenery(midLayer, speed: midSpeed, dt: dt) { self.scenerySpacing(far: false) }
         scrollScenery(nearLayer, speed: nearSpeed, dt: dt) { self.scenerySpacing(far: false) }
-        scrollScenery(fgPines, speed: fgSpeed, dt: dt) { 1250 }
         for drifter in drifters {
             drifter.node.position.x -= drifter.speed * dt
             if drifter.node.frame.maxX < -50 {
