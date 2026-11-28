@@ -10,6 +10,7 @@ final class GameScene: SKScene {
 
     // Set by ContentView before presentation
     var playerColor: HeroColor = .dustyBlue
+    var demoMode = false
     var onExitToMenu: (() -> Void)?
 
     private enum Phase { case fighting, intermission, gameOver }
@@ -324,6 +325,10 @@ extension GameScene {
 
         guard phase == .fighting else { return }
 
+        if demoMode, let hero = heroes.first {
+            isTouching = true
+            if let target = nearestEnemyPosition(to: hero.position, maxRange: 1400) { touchPoint = target }
+        }
         updateSpawning(dt: dt)
         updateSpiders(dt: dt, fdt: fdt)
         updateBoss(dt: dt)
@@ -560,6 +565,7 @@ extension GameScene {
     }
 
     private func damageTrain(_ amount: Double) {
+        if demoMode { return }
         guard phase == .fighting else { return }
         trainHP -= amount
         hud.setTrainHP(current: trainHP, max: stats.maxTrainHP)

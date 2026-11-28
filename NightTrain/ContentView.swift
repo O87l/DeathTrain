@@ -32,6 +32,7 @@ struct ContentView: View {
             }
         }
         .background(Color(red: 0.04, green: 0.06, blue: 0.15))
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-demoAutoplay") { store.startGame() } }
         .statusBarHidden(true)
     }
 }
@@ -47,6 +48,7 @@ private struct GameView: View {
         let gameScene = GameScene(size: CGSize(width: 1334, height: 750))
         gameScene.scaleMode = .aspectFill
         gameScene.playerColor = store.selectedColor
+        gameScene.demoMode = ProcessInfo.processInfo.arguments.contains("-demoAutoplay")
         gameScene.onExitToMenu = {
             DispatchQueue.main.async { store.exitToMenu() }
         }
