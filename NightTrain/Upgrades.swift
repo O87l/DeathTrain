@@ -49,6 +49,43 @@ enum UpgradeKind: CaseIterable {
     var buttonName: String { "buy_\(self)" }
 }
 
+/// Special weapons found in golden crates dropped by spiders (v3).
+/// The PLAYER hero only — helpers keep their rifles. Multipliers stack on
+/// top of the upgrade stats. Equipping one replaces the current weapon;
+/// there is no expiry timer.
+enum WeaponKind {
+    case rifle, scatter, rapid, cannon
+
+    var displayName: String {
+        switch self {
+        case .rifle:   return "RIFLE"
+        case .scatter: return "SCATTERGUN"
+        case .rapid:   return "RAPID FIRE"
+        case .cannon:  return "HAND CANNON"
+        }
+    }
+
+    /// Fire-interval multiplier vs the base rifle.
+    var intervalMultiplier: Double {
+        switch self {
+        case .rifle:   return 1.0
+        case .scatter: return 1.8
+        case .rapid:   return 0.45
+        case .cannon:  return 2.2
+        }
+    }
+
+    /// Damage multiplier vs the base rifle (per projectile).
+    var damageMultiplier: Double {
+        switch self {
+        case .rifle:   return 1.0
+        case .scatter: return 0.55
+        case .rapid:   return 0.55
+        case .cannon:  return 3.2
+        }
+    }
+}
+
 /// Player progression, derived stats computed from upgrade levels.
 struct PlayerStats {
     var damageLevel = 0

@@ -1,20 +1,40 @@
 import SpriteKit
 
 /// The Death Spider boss: a giant spider fused with a locomotive boiler front.
-/// Appears every 5th wave. Advances from the right, stops at range, and keeps
-/// spawning small spiders until killed. Movement/spawning are driven by GameScene.
+/// Appears every 5th wave. Since v3 it CHASES the train from behind (left):
+/// it enters flipped (face pointing right, toward the wagon's rear), hovers
+/// behind the wagon, and lunges in to bite. Movement is driven by GameScene,
+/// which reads/writes the chase state below.
 final class BossNode: SKNode {
+
+    /// Chase state machine, driven by GameScene.updateBoss.
+    enum ChaseState { case entering, hovering, lunging, retreating }
 
     var hp: Double
     let maxHp: Double
     var moveSpeed: CGFloat = 26
     /// Collision radius for the scene's manual distance checks.
     let radius: CGFloat = 138
-    /// X position where the boss stops advancing.
+    /// X position where the boss stops advancing (legacy field; the chase
+    /// state machine in GameScene now owns positioning).
     let stopX: CGFloat = 1075
     var minionTimer: Double = 0
 
+    // MARK: Chase state (v3 — GameScene drives, BossNode stores)
+
+    var chaseState: ChaseState = .entering
+    /// Countdown to the next lunge while hovering.
+    var lungeTimer: Double = 3.5
+    /// Leftward shove from sustained player fire (≤ 0). GameScene recovers
+    /// it toward 0 and adds it to the state machine's base position.
+    var knockbackOffset: CGFloat = 0
+    /// True below 35% HP: faster lunges, fiercer eye glow.
+    private(set) var enraged = false
+    /// Damage dealt to the train when a lunge connects.
+    let biteDamage: Double = 16
+
     private let body: SKSpriteNode
+    private var eyeGlow: SKSpriteNode!
 
     init(hp: Double) {
         self.hp = hp
@@ -28,6 +48,7 @@ final class BossNode: SKNode {
         addChild(body)
         buildLantern()
         buildSteam()
+        buildEyeGlow()
 
         // Slow menacing bob
         let bob = SKAction.sequence([
@@ -140,6 +161,41 @@ final class BossNode: SKNode {
         steam.particleAlphaSpeed = -0.4
         steam.xAcceleration = -40
         addChild(steam)
+    }
+
+    /// A purple-red glow over the baked eye cluster (local coords match the
+    /// unflipped texture; the node's xScale flip mirrors it to the front).
+    /// Dim while calm, flaring when the boss enrages below 35% HP.
+    private func buildEyeGlow() {
+        let glow = SKSpriteNode(texture: TextureFactory.radialGlow(color: UIColor(hex: 0xB26BFF), key: "bossEye", size: 120))
+        glow.size = CGSize(width: 130, height: 130)
+        glow.position = CGPoint(x: -102, y: 56)
+        glow.blendMode = .add
+        glow.alpha = 0.22
+        glow.zPosition = 5
+        addChild(glow)
+        eyeGlow = glow
+        let pulse = SKAction.sequence([
+            SKAction.fadeAlpha(to: 0.14, duration: 1.4),
+            SKAction.fadeAlpha(to: 0.26, duration: 1.4)
+        ])
+        pulse.timingMode = .easeInEaseOut
+        glow.run(SKAction.repeatForever(pulse), withKey: "eyePulse")
+    }
+
+    /// Enrage: the eye glow turns red and burns brighter, with a faster pulse.
+    func setEnraged() {
+        guard !enraged else { return }
+        enraged = true
+        eyeGlow.removeAction(forKey: "eyePulse")
+        eyeGlow.color = UIColor(hex: 0xFF3B30)
+        eyeGlow.colorBlendFactor = 0.85
+        let pulse = SKAction.sequence([
+            SKAction.fadeAlpha(to: 0.45, duration: 0.55),
+            SKAction.fadeAlpha(to: 0.7, duration: 0.55)
+        ])
+        pulse.timingMode = .easeInEaseOut
+        eyeGlow.run(SKAction.repeatForever(pulse), withKey: "eyePulse")
     }
 
     /// Applies damage and flashes the body white. Returns true when the boss dies.

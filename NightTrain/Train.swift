@@ -155,6 +155,78 @@ final class TrainNode: SKNode {
             box.zPosition = 4
             wagon.addChild(box)
         }
+
+        buildWagonRoof(wagon)
+    }
+
+    /// A canopy over the wagon (v3): a slightly arched dark roof panel on four
+    /// slim posts at the wagon corners, with a small lantern hanging at its
+    /// centre. The underside sits 140pt above the deck — clear of the heroes'
+    /// heads — and the posts hug the wagon's front/back edges.
+    private func buildWagonRoof(_ wagon: SKNode) {
+        let deckTop = TrainNode.deckY
+        let underside = deckTop + 140
+        // Posts at the wagon's front/back edges (two visible per edge in side view)
+        for px in [124, 500] as [CGFloat] {
+            let post = SKShapeNode(rectOf: CGSize(width: 9, height: underside - deckTop), cornerRadius: 3)
+            post.fillColor = Palette.ironDark
+            post.strokeColor = Palette.ironDark
+            post.position = CGPoint(x: px, y: (deckTop + underside) / 2)
+            post.zPosition = 2
+            wagon.addChild(post)
+            let foot = SKShapeNode(rectOf: CGSize(width: 17, height: 6), cornerRadius: 2)
+            foot.fillColor = Palette.ironDark
+            foot.strokeColor = Palette.ironDark
+            foot.position = CGPoint(x: px, y: deckTop + 3)
+            foot.zPosition = 2
+            wagon.addChild(foot)
+        }
+        // Arched roof panel, overhanging the wagon on both ends
+        let roofPath = CGMutablePath()
+        roofPath.move(to: CGPoint(x: 98, y: underside))
+        roofPath.addLine(to: CGPoint(x: 98, y: underside + 9))
+        roofPath.addQuadCurve(to: CGPoint(x: 526, y: underside + 9),
+                              control: CGPoint(x: 312, y: underside + 34))
+        roofPath.addLine(to: CGPoint(x: 526, y: underside))
+        roofPath.addQuadCurve(to: CGPoint(x: 98, y: underside),
+                              control: CGPoint(x: 312, y: underside + 11))
+        let roof = SKShapeNode(path: roofPath)
+        roof.fillColor = UIColor(hex: 0x1C1F24)
+        roof.strokeColor = Palette.ironDark
+        roof.lineWidth = 2
+        roof.zPosition = 2
+        wagon.addChild(roof)
+        // Panel seams across the arch
+        for sx in [205, 312, 419] as [CGFloat] {
+            let seam = SKShapeNode(rectOf: CGSize(width: 2.5, height: 15), cornerRadius: 1)
+            seam.fillColor = UIColor.black.withAlphaComponent(0.4)
+            seam.strokeColor = .clear
+            seam.position = CGPoint(x: sx, y: underside + 9)
+            seam.zPosition = 2
+            wagon.addChild(seam)
+        }
+        // Centre hanging lantern: short arm, small box, warm glow underneath
+        let arm = SKShapeNode(rectOf: CGSize(width: 4, height: 9), cornerRadius: 2)
+        arm.fillColor = Palette.ironDark
+        arm.strokeColor = Palette.ironDark
+        arm.position = CGPoint(x: 312, y: underside - 4)
+        arm.zPosition = 2
+        wagon.addChild(arm)
+        let glow = SKSpriteNode(texture: TextureFactory.radialGlow(color: UIColor(hex: 0xFFC46B), key: "warm"))
+        glow.size = CGSize(width: 124, height: 124)
+        glow.position = CGPoint(x: 312, y: underside - 20)
+        glow.blendMode = .add
+        glow.alpha = 0.30
+        glow.zPosition = 3
+        wagon.addChild(glow)
+        wagonLanternGlows.append(glow)
+        let box = SKShapeNode(rectOf: CGSize(width: 12, height: 15), cornerRadius: 3)
+        box.fillColor = UIColor(hex: 0xFFD98A)
+        box.strokeColor = Palette.ironDark
+        box.lineWidth = 2
+        box.position = CGPoint(x: 312, y: underside - 13)
+        box.zPosition = 4
+        wagon.addChild(box)
     }
 
     // MARK: - Locomotive
@@ -236,12 +308,24 @@ final class TrainNode: SKNode {
         chimneyCap.strokeColor = Palette.ironDark
         chimneyCap.position = CGPoint(x: 715, y: 416)
         loco.addChild(chimneyCap)
-        let dome = SKShapeNode(circleOfRadius: 21)
+        // Steam dome (brass, on a dark flange, with a small cap knob)
+        let flange = SKShapeNode()
+        flange.path = CGPath(ellipseIn: CGRect(x: 638, y: 345, width: 52, height: 11), transform: nil)
+        flange.fillColor = Palette.ironDark
+        flange.strokeColor = Palette.ironDark
+        loco.addChild(flange)
+        let dome = SKShapeNode(circleOfRadius: 24)
         dome.fillColor = Palette.brass
         dome.strokeColor = Palette.brassLight
         dome.lineWidth = 2
-        dome.position = CGPoint(x: 664, y: 366)
+        dome.position = CGPoint(x: 664, y: 368)
         loco.addChild(dome)
+        let domeCap = SKShapeNode(circleOfRadius: 5)
+        domeCap.fillColor = Palette.brassLight
+        domeCap.strokeColor = Palette.brass
+        domeCap.lineWidth = 1
+        domeCap.position = CGPoint(x: 664, y: 394)
+        loco.addChild(domeCap)
         // Bell
         let bell = SKShapeNode(circleOfRadius: 11)
         bell.fillColor = Palette.brassLight
@@ -249,6 +333,26 @@ final class TrainNode: SKNode {
         bell.lineWidth = 1.5
         bell.position = CGPoint(x: 612, y: 372)
         loco.addChild(bell)
+        // Side pipe runs along the boiler: a brass line low, a copper line high
+        for (py, ph, pc) in [(CGFloat(268), CGFloat(6), UIColor(hex: 0x9A6A44)),
+                             (CGFloat(338), CGFloat(5), Palette.brass)] {
+            let pipe = SKShapeNode(rectOf: CGSize(width: 100, height: ph), cornerRadius: ph / 2)
+            pipe.fillColor = pc
+            pipe.strokeColor = UIColor.black.withAlphaComponent(0.35)
+            pipe.lineWidth = 1
+            pipe.position = CGPoint(x: 650, y: py)
+            pipe.zPosition = 1
+            loco.addChild(pipe)
+            for ex in [604, 696] as [CGFloat] {
+                let elbow = SKShapeNode(rectOf: CGSize(width: 5, height: 12), cornerRadius: 2)
+                elbow.fillColor = pc
+                elbow.strokeColor = UIColor.black.withAlphaComponent(0.35)
+                elbow.lineWidth = 1
+                elbow.position = CGPoint(x: ex, y: py - 5)
+                elbow.zPosition = 1
+                loco.addChild(elbow)
+            }
+        }
 
         // Running board + cowcatcher
         let board = SKShapeNode(rectOf: CGSize(width: 300, height: 12), cornerRadius: 3)
@@ -256,16 +360,50 @@ final class TrainNode: SKNode {
         board.strokeColor = Palette.ironDark
         board.position = CGPoint(x: 640, y: 240)
         loco.addChild(board)
+        // Cowcatcher: a dark-iron wedge at the nose, with horizontal slats
         let cowPath = CGMutablePath()
-        cowPath.move(to: CGPoint(x: 742, y: 246))
-        cowPath.addLine(to: CGPoint(x: 772, y: 186))
-        cowPath.addLine(to: CGPoint(x: 742, y: 186))
+        cowPath.move(to: CGPoint(x: 738, y: 250))
+        cowPath.addLine(to: CGPoint(x: 776, y: 182))
+        cowPath.addLine(to: CGPoint(x: 738, y: 182))
         cowPath.closeSubpath()
         let cowcatcher = SKShapeNode(path: cowPath)
-        cowcatcher.fillColor = Palette.ironMid
-        cowcatcher.strokeColor = Palette.ironDark
+        cowcatcher.fillColor = Palette.ironDark
+        cowcatcher.strokeColor = Palette.ironMid
         cowcatcher.lineWidth = 2
         loco.addChild(cowcatcher)
+        for sy in [200, 217, 234] as [CGFloat] {
+            let edgeX = 776 - (sy - 182) * (38.0 / 68.0)
+            let slatPath = CGMutablePath()
+            slatPath.move(to: CGPoint(x: 741, y: sy))
+            slatPath.addLine(to: CGPoint(x: edgeX - 3, y: sy))
+            let slat = SKShapeNode(path: slatPath)
+            slat.strokeColor = Palette.ironMid
+            slat.lineWidth = 4
+            loco.addChild(slat)
+        }
+        // Round brass number plate "13" on the cab side, under the window
+        let plate = SKShapeNode(circleOfRadius: 17)
+        plate.fillColor = Palette.brass
+        plate.strokeColor = Palette.brassLight
+        plate.lineWidth = 2
+        plate.position = CGPoint(x: 552, y: 292)
+        plate.zPosition = 2
+        loco.addChild(plate)
+        let plateInner = SKShapeNode(circleOfRadius: 13)
+        plateInner.fillColor = Palette.ironDark
+        plateInner.strokeColor = .clear
+        plateInner.position = CGPoint(x: 552, y: 292)
+        plateInner.zPosition = 2
+        loco.addChild(plateInner)
+        let plateLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        plateLabel.text = "13"
+        plateLabel.fontSize = 15
+        plateLabel.fontColor = Palette.brassLight
+        plateLabel.horizontalAlignmentMode = .center
+        plateLabel.verticalAlignmentMode = .center
+        plateLabel.position = CGPoint(x: 552, y: 291)
+        plateLabel.zPosition = 3
+        loco.addChild(plateLabel)
 
         // Wheels (big drive wheel + small front wheel)
         addWheel(to: loco, at: CGPoint(x: 636, y: 214), radius: 38)
@@ -273,7 +411,7 @@ final class TrainNode: SKNode {
 
         // --- Lantern at the front: warm radial glow + lantern body ---
         lanternGlow = SKSpriteNode(texture: TextureFactory.radialGlow(color: UIColor(hex: 0xFFC46B), key: "warm"))
-        lanternGlow.size = CGSize(width: 190, height: 190)
+        lanternGlow.size = CGSize(width: 244, height: 244)
         lanternGlow.position = CGPoint(x: 766, y: 330)
         lanternGlow.blendMode = .add
         lanternGlow.zPosition = 6
@@ -315,10 +453,10 @@ final class TrainNode: SKNode {
         loco.addChild(cone)
         // Warm pool of light on the ground ahead of the train
         let pool = SKSpriteNode(texture: TextureFactory.radialGlow(color: UIColor(hex: 0xFFB84D), key: "warm"))
-        pool.size = CGSize(width: 430, height: 100)
+        pool.size = CGSize(width: 490, height: 100)
         pool.position = CGPoint(x: 884, y: 180)
         pool.blendMode = .add
-        pool.alpha = 0.34
+        pool.alpha = 0.38
         pool.zPosition = 0
         loco.addChild(pool)
 
@@ -386,19 +524,19 @@ final class TrainNode: SKNode {
         steam.position = TrainNode.chimneyPos
         steam.zPosition = 9
         steam.particleTexture = TextureFactory.softCircle()
-        steam.particleColor = UIColor(hex: 0xD8DEE6)
+        steam.particleColor = UIColor(hex: 0x878F99)
         steam.particleColorBlendFactor = 1.0
-        steam.particleBirthRate = Effects.lowPower ? 6 : 13
+        steam.particleBirthRate = Effects.lowPower ? 9 : 17
         steam.particleLifetime = 1.5
         steam.particleLifetimeRange = 0.5
         steam.particleSpeed = 65
         steam.particleSpeedRange = 25
         steam.emissionAngle = .pi / 2
         steam.emissionAngleRange = 0.35
-        steam.particleScale = 0.42
+        steam.particleScale = 0.52
         steam.particleScaleRange = 0.15
         steam.particleScaleSpeed = 0.55
-        steam.particleAlpha = 0.42
+        steam.particleAlpha = 0.5
         steam.particleAlphaSpeed = -0.38
         steam.xAcceleration = -55   // puffs drift backwards as the train "moves"
         addChild(steam)

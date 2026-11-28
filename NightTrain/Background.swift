@@ -32,35 +32,35 @@ struct StageTheme {
     static func theme(for stage: GameStage) -> StageTheme {
         switch stage {
         case .pineForest:
-            // Rich deep teal-blue night: #0B2239 sky deepening to a teal horizon
+            // v3 horror grade: skies darkened ~25% deeper than v2.2
             return StageTheme(
-                skyTop: UIColor(hex: 0x081C30), skyMid: UIColor(hex: 0x0B2239),
-                skyBand: UIColor(hex: 0x1D4E5F), skyHorizon: UIColor(hex: 0x2E6B7A),
+                skyTop: UIColor(hex: 0x061524), skyMid: UIColor(hex: 0x081A2B),
+                skyBand: UIColor(hex: 0x163B47), skyHorizon: UIColor(hex: 0x23505C),
                 farColor: UIColor(hex: 0x14324A), nearColor: UIColor(hex: 0x0A1E30),
                 scenery: .pines, moonScale: 1.0, moonTint: UIColor(hex: 0xF5EFD8),
-                mistColor: UIColor(hex: 0xBFD0E8), mistAlpha: 0.05...0.11, mistCount: 4, mistSpread: 54,
+                mistColor: UIColor(hex: 0xBFD0E8), mistAlpha: 0.065...0.145, mistCount: 5, mistSpread: 54,
                 groundTop: UIColor(hex: 0x24333D), groundMid: UIColor(hex: 0x111A20),
                 groundBottom: UIColor(hex: 0x080F13),
                 midColor: UIColor(hex: 0x0F2740), ridgeColor: UIColor(hex: 0x1A3D5C))
         case .mistyMountains:
             // Purple dusk graded toward teal so the world stays one family
             return StageTheme(
-                skyTop: UIColor(hex: 0x101A38), skyMid: UIColor(hex: 0x1E3A55),
-                skyBand: UIColor(hex: 0x2C5A6E), skyHorizon: UIColor(hex: 0x48707E),
+                skyTop: UIColor(hex: 0x0C142A), skyMid: UIColor(hex: 0x172C40),
+                skyBand: UIColor(hex: 0x214453), skyHorizon: UIColor(hex: 0x36545F),
                 farColor: UIColor(hex: 0x1D3249), nearColor: UIColor(hex: 0x0E1D2E),
                 scenery: .mountains, moonScale: 1.1, moonTint: UIColor(hex: 0xEDE6F5),
-                mistColor: UIColor(hex: 0xCFC4E4), mistAlpha: 0.10...0.20, mistCount: 6, mistSpread: 64,
+                mistColor: UIColor(hex: 0xCFC4E4), mistAlpha: 0.13...0.26, mistCount: 7, mistSpread: 64,
                 groundTop: UIColor(hex: 0x2A3038), groundMid: UIColor(hex: 0x171C24),
                 groundBottom: UIColor(hex: 0x0B0F14),
                 midColor: UIColor(hex: 0x16283E), ridgeColor: UIColor(hex: 0x27455F))
         case .hauntedHollow:
             // Sickly teal-green, the darkest of the three
             return StageTheme(
-                skyTop: UIColor(hex: 0x06222B), skyMid: UIColor(hex: 0x0C3644),
-                skyBand: UIColor(hex: 0x155263), skyHorizon: UIColor(hex: 0x1E6B5F),
+                skyTop: UIColor(hex: 0x051A20), skyMid: UIColor(hex: 0x092933),
+                skyBand: UIColor(hex: 0x103E4A), skyHorizon: UIColor(hex: 0x175047),
                 farColor: UIColor(hex: 0x0E3038), nearColor: UIColor(hex: 0x061A20),
                 scenery: .deadTrees, moonScale: 1.5, moonTint: UIColor(hex: 0xDFF5D8),
-                mistColor: UIColor(hex: 0xBFE8D8), mistAlpha: 0.10...0.22, mistCount: 7, mistSpread: 84,
+                mistColor: UIColor(hex: 0xBFE8D8), mistAlpha: 0.13...0.285, mistCount: 8, mistSpread: 84,
                 groundTop: UIColor(hex: 0x20302C), groundMid: UIColor(hex: 0x111C18),
                 groundBottom: UIColor(hex: 0x060C0A),
                 midColor: UIColor(hex: 0x0A2830), ridgeColor: UIColor(hex: 0x123A42))
@@ -109,7 +109,6 @@ final class ParallaxBackground: SKNode {
         buildSky()
         buildStars()
         buildMoon()
-        buildWebs()
         buildRidgeLayer()
         buildSceneryLayer(far: true)
         buildHaze()
@@ -185,53 +184,6 @@ final class ParallaxBackground: SKNode {
         moon.colorBlendFactor = 0.25
         moon.zPosition = -85
         addChild(moon)
-    }
-
-    /// Decorative webs in the top corners, each with a tiny ambient spider
-    /// hanging on a thread and swaying gently. Pure decoration.
-    private func buildWebs() {
-        let webTex = TextureFactory.web()
-        let left = SKSpriteNode(texture: webTex)
-        left.size = CGSize(width: 190, height: 190)
-        left.anchorPoint = CGPoint(x: 0, y: 1)
-        left.position = CGPoint(x: 0, y: sceneSize.height)
-        left.zPosition = -80
-        addChild(left)
-        let right = SKSpriteNode(texture: webTex)
-        right.size = CGSize(width: 190, height: 190)
-        right.anchorPoint = CGPoint(x: 1, y: 1)
-        right.position = CGPoint(x: sceneSize.width, y: sceneSize.height)
-        right.xScale = -1
-        right.zPosition = -80
-        addChild(right)
-        addHangingSpider(at: CGPoint(x: 168, y: sceneSize.height), thread: 74, size: 30)
-        addHangingSpider(at: CGPoint(x: sceneSize.width - 226, y: sceneSize.height), thread: 116, size: 24)
-    }
-
-    private func addHangingSpider(at top: CGPoint, thread: CGFloat, size: CGFloat) {
-        let pivot = SKNode()
-        pivot.position = top
-        pivot.zPosition = -79
-        let line = SKShapeNode()
-        let path = CGMutablePath()
-        path.move(to: CGPoint.zero)
-        path.addLine(to: CGPoint(x: 0, y: -thread))
-        line.path = path
-        line.strokeColor = UIColor.white.withAlphaComponent(0.4)
-        line.lineWidth = 1.2
-        pivot.addChild(line)
-        let spider = SKSpriteNode(texture: TextureFactory.spiderBody(for: .crawler))
-        spider.size = CGSize(width: size * (110.0 / 86.0), height: size)
-        spider.position = CGPoint(x: 0, y: -thread - size * 0.3)
-        spider.zRotation = .pi   // hanging head-down from its thread
-        pivot.addChild(spider)
-        addChild(pivot)
-        let sway = SKAction.sequence([
-            SKAction.rotate(toAngle: 0.055, duration: 1.6),
-            SKAction.rotate(toAngle: -0.055, duration: 1.6)
-        ])
-        sway.timingMode = .easeInEaseOut
-        pivot.run(SKAction.repeatForever(sway))
     }
 
     private func sceneryTexture(far: Bool) -> SKTexture {
@@ -322,9 +274,9 @@ final class ParallaxBackground: SKNode {
     /// Translucent haze bands floating between the scenery depths.
     private func buildHaze() {
         let bands: [(y: CGFloat, z: CGFloat, alpha: CGFloat, speed: CGFloat)] = [
-            (ParallaxBackground.groundHeight + 128, -65, 0.10, 19),
-            (ParallaxBackground.groundHeight + 92, -55, 0.12, 33),
-            (ParallaxBackground.groundHeight + 58, -45, 0.10, 55)
+            (ParallaxBackground.groundHeight + 128, -65, 0.13, 19),
+            (ParallaxBackground.groundHeight + 92, -55, 0.16, 33),
+            (ParallaxBackground.groundHeight + 58, -45, 0.13, 55)
         ]
         for (i, band) in bands.enumerated() {
             for j in 0..<2 {
@@ -381,7 +333,7 @@ final class ParallaxBackground: SKNode {
 
     /// Soft white-blue fog banks hugging the track, drifting with the world.
     private func buildGroundFog() {
-        let count = lowGraphics ? 2 : 4
+        let count = lowGraphics ? 2 : 5
         let span = sceneSize.width + 500
         for i in 0..<count {
             let fog = SKSpriteNode(texture: TextureFactory.fogBank())
@@ -389,7 +341,7 @@ final class ParallaxBackground: SKNode {
                               height: CGFloat.random(in: 54...84))
             fog.position = CGPoint(x: span * CGFloat(i) / CGFloat(count) + CGFloat.random(in: 0...140),
                                    y: ParallaxBackground.groundHeight - CGFloat.random(in: 2...26))
-            fog.alpha = CGFloat.random(in: 0.10...0.17)
+            fog.alpha = CGFloat.random(in: 0.13...0.22)
             fog.zPosition = -24
             addChild(fog)
             drifters.append((fog, ParallaxBackground.groundSpeed * 0.94 + CGFloat.random(in: 0...8), span))

@@ -36,20 +36,22 @@ enum HeroColor: Int, CaseIterable {
     }
 
     /// Hex value of the fur color.
+    /// v3: every color deepened into its dusk version (same hue family,
+    /// markedly darker and moodier) — still no white, no black, no vivid.
     var hex: UInt32 {
         switch self {
-        case .dustyBlue:   return 0x8FA9C4
-        case .dustyPink:   return 0xD9A3AC
-        case .sageGreen:   return 0xA9BE9E
-        case .lavender:    return 0xB2A4D0
-        case .peach:       return 0xE4B28A
-        case .butterYellow: return 0xE6CD8B
-        case .dustyTeal:   return 0x84B0A8
-        case .mutedCoral:  return 0xD89A84
-        case .lilacGrey:   return 0xB4A8B8
-        case .paleOlive:   return 0xB9BC93
-        case .powderRose:  return 0xDBB7BC
-        case .mutedSky:    return 0x9DB4C0
+        case .dustyBlue:   return 0x54708C
+        case .dustyPink:   return 0x96626E
+        case .sageGreen:   return 0x66785C
+        case .lavender:    return 0x6E6394
+        case .peach:       return 0xA97850
+        case .butterYellow: return 0xAB9257
+        case .dustyTeal:   return 0x4E7A72
+        case .mutedCoral:  return 0x9C6550
+        case .lilacGrey:   return 0x776C7C
+        case .paleOlive:   return 0x7D8060
+        case .powderRose:  return 0x9A767C
+        case .mutedSky:    return 0x5F7684
         }
     }
 
