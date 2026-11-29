@@ -162,6 +162,110 @@ struct StageTheme {
                 groundBottom: UIColor(hex: 0x110A14),
                 midColor: UIColor(hex: 0x140722),
                 swampColor: UIColor(hex: 0x180624))
+        case .bridgeWorm:
+            // peanut.play's Bridge Worm reels: murky green fields,
+            // something long moving under the bridge.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x0A1206), skyMid: UIColor(hex: 0x111C0A),
+                skyBand: UIColor(hex: 0x16240E), skyHorizon: UIColor(hex: 0x1A2A12),
+                farColor: UIColor(hex: 0x16240E), nearColor: UIColor(hex: 0x050A02),
+                scenery: .pines,
+                mistColor: UIColor(hex: 0xC8E2A8), mistAlpha: 0.04...0.09, mistCount: 5, mistSpread: 55,
+                groundTop: UIColor(hex: 0x3A4030), groundMid: UIColor(hex: 0x23261C),
+                groundBottom: UIColor(hex: 0x11130C),
+                midColor: UIColor(hex: 0x0E1A08),
+                swampColor: UIColor(hex: 0x14240A))
+        case .obunga:
+            // peanut.play's Obunga reels: a cold maze dark and a face
+            // that should not be there.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x07090E), skyMid: UIColor(hex: 0x0C1018),
+                skyBand: UIColor(hex: 0x101624), skyHorizon: UIColor(hex: 0x141C2E),
+                farColor: UIColor(hex: 0x121A28), nearColor: UIColor(hex: 0x030509),
+                scenery: .deadTrees,
+                mistColor: UIColor(hex: 0xAEC4DE), mistAlpha: 0.05...0.10, mistCount: 6, mistSpread: 55,
+                groundTop: UIColor(hex: 0x343A42), groundMid: UIColor(hex: 0x20242A),
+                groundBottom: UIColor(hex: 0x0F1114),
+                midColor: UIColor(hex: 0x0A111C),
+                swampColor: UIColor(hex: 0x0A1420))
+        case .banban:
+            // peanut.play's Garten of Banban reels: the kindergarten
+            // after closing — sickly mint-green dark.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x06120E), skyMid: UIColor(hex: 0x0A1E16),
+                skyBand: UIColor(hex: 0x0E281E), skyHorizon: UIColor(hex: 0x123024),
+                farColor: UIColor(hex: 0x10301F), nearColor: UIColor(hex: 0x020A05),
+                scenery: .pines,
+                mistColor: UIColor(hex: 0xA8E8C8), mistAlpha: 0.04...0.08, mistCount: 5, mistSpread: 50,
+                groundTop: UIColor(hex: 0x30423A), groundMid: UIColor(hex: 0x1C2A22),
+                groundBottom: UIColor(hex: 0x0C130E),
+                midColor: UIColor(hex: 0x081E13),
+                swampColor: UIColor(hex: 0x0A2416))
+        case .alphabetLore:
+            // peanut.play's Alphabet Lore reels: deep indigo night
+            // where the letters themselves hunt.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x0A0616), skyMid: UIColor(hex: 0x120A26),
+                skyBand: UIColor(hex: 0x180E32), skyHorizon: UIColor(hex: 0x1E123E),
+                farColor: UIColor(hex: 0x1A1032), nearColor: UIColor(hex: 0x05030E),
+                scenery: .mountains,
+                mistColor: UIColor(hex: 0xC4B2F0), mistAlpha: 0.04...0.09, mistCount: 6, mistSpread: 55,
+                groundTop: UIColor(hex: 0x38324A), groundMid: UIColor(hex: 0x221C30),
+                groundBottom: UIColor(hex: 0x100C18),
+                midColor: UIColor(hex: 0x110A22),
+                swampColor: UIColor(hex: 0x140A28))
+        case .windowMan:
+            // peanut.play's Man from the Window reels: a quiet house
+            // street at night, warm windows, cold fear.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x0D0805), skyMid: UIColor(hex: 0x170E08),
+                skyBand: UIColor(hex: 0x1E130A), skyHorizon: UIColor(hex: 0x26180D),
+                farColor: UIColor(hex: 0x1E130A), nearColor: UIColor(hex: 0x060302),
+                scenery: .deadTrees,
+                mistColor: UIColor(hex: 0xE8CCA8), mistAlpha: 0.03...0.07, mistCount: 5, mistSpread: 50,
+                groundTop: UIColor(hex: 0x40342A), groundMid: UIColor(hex: 0x271D15),
+                groundBottom: UIColor(hex: 0x120C08),
+                midColor: UIColor(hex: 0x120B06),
+                swampColor: UIColor(hex: 0x1C1006))
+        case .infirmary:
+            // peanut.play's infirmary reels: a hospital ward that
+            // never sleeps — pale cyan dark, heavy mist.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x080E10), skyMid: UIColor(hex: 0x0E1A1C),
+                skyBand: UIColor(hex: 0x122426), skyHorizon: UIColor(hex: 0x162C2E),
+                farColor: UIColor(hex: 0x14282A), nearColor: UIColor(hex: 0x040A0B),
+                scenery: .pines,
+                mistColor: UIColor(hex: 0xD2E8E6), mistAlpha: 0.06...0.11, mistCount: 6, mistSpread: 55,
+                groundTop: UIColor(hex: 0x3A4242), groundMid: UIColor(hex: 0x232929),
+                groundBottom: UIColor(hex: 0x101414),
+                midColor: UIColor(hex: 0x0C1C1E),
+                swampColor: UIColor(hex: 0x0C2022))
+        case .shawarmaKiosk:
+            // peanut.play's Scary Shawarma Kiosk reels: a night-street
+            // kiosk glowing amber — open all night.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x0E0703), skyMid: UIColor(hex: 0x1A0E05),
+                skyBand: UIColor(hex: 0x241305), skyHorizon: UIColor(hex: 0x2C1807),
+                farColor: UIColor(hex: 0x241305), nearColor: UIColor(hex: 0x070301),
+                scenery: .deadTrees,
+                mistColor: UIColor(hex: 0xF0C898), mistAlpha: 0.03...0.07, mistCount: 5, mistSpread: 50,
+                groundTop: UIColor(hex: 0x42332A), groundMid: UIColor(hex: 0x291C14),
+                groundBottom: UIColor(hex: 0x130B06),
+                midColor: UIColor(hex: 0x160B03),
+                swampColor: UIColor(hex: 0x201004))
+        case .doorsArchives:
+            // peanut.play's DOORS: THE ARCHIVES reels: the deepest
+            // floor — black-gold archive dark. The finale.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x060403), skyMid: UIColor(hex: 0x0C0806),
+                skyBand: UIColor(hex: 0x120C08), skyHorizon: UIColor(hex: 0x18100A),
+                farColor: UIColor(hex: 0x140E08), nearColor: UIColor(hex: 0x030202),
+                scenery: .mountains,
+                mistColor: UIColor(hex: 0xD8BC8A), mistAlpha: 0.04...0.08, mistCount: 6, mistSpread: 55,
+                groundTop: UIColor(hex: 0x38302A), groundMid: UIColor(hex: 0x211B14),
+                groundBottom: UIColor(hex: 0x0F0B07),
+                midColor: UIColor(hex: 0x0C0805),
+                swampColor: UIColor(hex: 0x120A04))
         }
     }
 }

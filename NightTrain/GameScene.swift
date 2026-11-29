@@ -1240,7 +1240,7 @@ extension GameScene {
             gems += 25
             hud.setGems(gems)
             onStageCleared?(stage)
-            if stage == .poppyFactory {
+            if stage == .doorsArchives {
                 phase = .victory
                 showOverlay(title: "🏆 VICTORY!",
                             titleColor: UIColor(hex: 0xFFE9A8),

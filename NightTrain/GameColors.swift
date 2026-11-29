@@ -69,6 +69,14 @@ enum GameStage: Int, CaseIterable {
     case rainbowDungeon
     case endlessStore
     case poppyFactory
+    case bridgeWorm
+    case obunga
+    case banban
+    case alphabetLore
+    case windowMan
+    case infirmary
+    case shawarmaKiosk
+    case doorsArchives
 
     var displayName: String {
         switch self {
@@ -82,6 +90,14 @@ enum GameStage: Int, CaseIterable {
         case .rainbowDungeon: return "Rainbow Dungeon"
         case .endlessStore:   return "Endless Store"
         case .poppyFactory:   return "Poppy Factory"
+        case .bridgeWorm:     return "Bridge Worm"
+        case .obunga:         return "Obunga"
+        case .banban:         return "Garten of Banban"
+        case .alphabetLore:   return "Alphabet Lore"
+        case .windowMan:      return "The Man from the Window"
+        case .infirmary:      return "The Infirmary"
+        case .shawarmaKiosk:  return "Scary Shawarma Kiosk"
+        case .doorsArchives:  return "DOORS: The Archives"
         }
     }
 
@@ -97,6 +113,14 @@ enum GameStage: Int, CaseIterable {
         case .rainbowDungeon: return "Stone walls, bright monsters"
         case .endlessStore:   return "A store with no exit"
         case .poppyFactory:   return "The toys were never toys"
+        case .bridgeWorm:     return "It moves under the bridge"
+        case .obunga:         return "A face in the maze dark"
+        case .banban:         return "The kindergarten is empty"
+        case .alphabetLore:   return "The letters hunt at night"
+        case .windowMan:      return "He watches the house"
+        case .infirmary:      return "The ward never sleeps"
+        case .shawarmaKiosk:  return "Open all night. Run."
+        case .doorsArchives:  return "The deepest floor of all"
         }
     }
 }
