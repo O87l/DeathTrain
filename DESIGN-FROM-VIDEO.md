@@ -37,3 +37,16 @@ Studied 2026-11-29 by watching the reel repeatedly (frame sampling). This is the
 
 ## Story beats (game structure)
 Mine gem at the rock → monster emerges and attacks → drive it off → station portal → armoured train + turret → red spiders at the rock → monster returns → final battle: it climbs on top of the train, leaps over it; the train can be derailed (game over).
+
+## v4.1 corrections (2026-11-29, user's verdict on v4)
+
+- HEROES: the v4 bear-eared heroes drifted from the user's own reference.
+  The hero IS the cream Muse creature the user sent (smooth hood, NO ears,
+  big round cream face), redrawn flat in side profile; fur tinted per team
+  colour (slate blue / sage green / violet / mauve), face stays cream.
+- WEAPONS: the video's handheld gun is a long slim GREY metal rifle —
+  rectangular receiver, long thin barrel (~half the gun), black vertical
+  magazine under the middle, dark stock at the shoulder, NO scope, no wood,
+  no ammo belt. Small yellow-orange starburst muzzle flash. The heroes'
+  baked rifle now matches it. (Video turret = blue-grey mounted gun with
+  orange vents, starburst shots — the game's turret already follows it.)
