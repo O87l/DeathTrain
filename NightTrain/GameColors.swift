@@ -64,6 +64,11 @@ enum GameStage: Int, CaseIterable {
     case hauntedHollow
     case backrooms
     case trainEater
+    case monochrome
+    case doorsHotel
+    case rainbowDungeon
+    case endlessStore
+    case poppyFactory
 
     var displayName: String {
         switch self {
@@ -72,6 +77,11 @@ enum GameStage: Int, CaseIterable {
         case .hauntedHollow:  return "Haunted Hollow"
         case .backrooms:      return "Backrooms"
         case .trainEater:     return "Train Eater"
+        case .monochrome:     return "MONOCHROME"
+        case .doorsHotel:     return "DOORS Hotel"
+        case .rainbowDungeon: return "Rainbow Dungeon"
+        case .endlessStore:   return "Endless Store"
+        case .poppyFactory:   return "Poppy Factory"
         }
     }
 
@@ -82,6 +92,11 @@ enum GameStage: Int, CaseIterable {
         case .hauntedHollow:  return "Dead trees, pale moon"
         case .backrooms:      return "Yellow halls that never end"
         case .trainEater:     return "Something hungry rides the tunnel"
+        case .monochrome:     return "Black shapes in a grey maze"
+        case .doorsHotel:     return "Every door hides a sound"
+        case .rainbowDungeon: return "Stone walls, bright monsters"
+        case .endlessStore:   return "A store with no exit"
+        case .poppyFactory:   return "The toys were never toys"
         }
     }
 }

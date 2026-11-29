@@ -107,7 +107,7 @@ final class GameStore: ObservableObject {
     /// Called when a stage's boss falls: unlocks the following stage.
     func unlockStage(after cleared: GameStage) {
         let nextRaw = cleared.rawValue + 1
-        if nextRaw <= GameStage.trainEater.rawValue, nextRaw > unlockedStage.rawValue {
+        if nextRaw <= GameStage.poppyFactory.rawValue, nextRaw > unlockedStage.rawValue {
             unlockedStage = GameStage(rawValue: nextRaw) ?? unlockedStage
             saveProfile()
         }
@@ -703,11 +703,14 @@ private struct LobbyView: View {
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundColor(Color(red: 0.80, green: 0.75, blue: 0.98))
                 .padding(.top, 2)
-            VStack(spacing: 7) {
-                ForEach(GameStage.allCases, id: \.rawValue) { stage in
-                    stageButton(stage)
+            ScrollView {
+                VStack(spacing: 7) {
+                    ForEach(GameStage.allCases, id: \.rawValue) { stage in
+                        stageButton(stage)
+                    }
                 }
             }
+            .frame(height: 248)
 
             Button {
                 TapFeedback.play()

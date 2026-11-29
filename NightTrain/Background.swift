@@ -97,6 +97,71 @@ struct StageTheme {
                 groundBottom: UIColor(hex: 0x0C0E10),
                 midColor: UIColor(hex: 0x060E13),
                 swampColor: UIColor(hex: 0x04141C))
+        case .monochrome:
+            // peanut.play's MONOCHROME reels: a grey-black maze world —
+            // near-zero color, black dead trees, pale grey mist.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x050505), skyMid: UIColor(hex: 0x0A0A0A),
+                skyBand: UIColor(hex: 0x0D0D0D), skyHorizon: UIColor(hex: 0x111111),
+                farColor: UIColor(hex: 0x141414), nearColor: UIColor(hex: 0x030303),
+                scenery: .deadTrees,
+                mistColor: UIColor(hex: 0xCCCCCC), mistAlpha: 0.05...0.10, mistCount: 6, mistSpread: 55,
+                groundTop: UIColor(hex: 0x333333), groundMid: UIColor(hex: 0x1E1E1E),
+                groundBottom: UIColor(hex: 0x0E0E0E),
+                midColor: UIColor(hex: 0x0C0C0C),
+                swampColor: UIColor(hex: 0x0A0A0A))
+        case .doorsHotel:
+            // peanut.play's DOORS reels: a haunted hotel — deep wine-red
+            // darkness, gothic dead trees, dusty rose mist.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x12060A), skyMid: UIColor(hex: 0x1D0A10),
+                skyBand: UIColor(hex: 0x240C14), skyHorizon: UIColor(hex: 0x2B0F18),
+                farColor: UIColor(hex: 0x22090F), nearColor: UIColor(hex: 0x090203),
+                scenery: .deadTrees,
+                mistColor: UIColor(hex: 0xE8B8C4), mistAlpha: 0.04...0.08, mistCount: 5, mistSpread: 50,
+                groundTop: UIColor(hex: 0x40302A), groundMid: UIColor(hex: 0x271B16),
+                groundBottom: UIColor(hex: 0x130B09),
+                midColor: UIColor(hex: 0x160509),
+                swampColor: UIColor(hex: 0x1A050A))
+        case .rainbowDungeon:
+            // peanut.play's Rainbow Friends reels: a stone dungeon —
+            // violet-blue depths, mountain-stone silhouettes.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x0B0716), skyMid: UIColor(hex: 0x140C26),
+                skyBand: UIColor(hex: 0x1A1132), skyHorizon: UIColor(hex: 0x20163C),
+                farColor: UIColor(hex: 0x1B1233), nearColor: UIColor(hex: 0x07040F),
+                scenery: .mountains,
+                mistColor: UIColor(hex: 0xB8A8E8), mistAlpha: 0.05...0.10, mistCount: 6, mistSpread: 60,
+                groundTop: UIColor(hex: 0x3A3548), groundMid: UIColor(hex: 0x232030),
+                groundBottom: UIColor(hex: 0x100D18),
+                midColor: UIColor(hex: 0x120B24),
+                swampColor: UIColor(hex: 0x120A24))
+        case .endlessStore:
+            // peanut.play's SCP-3008 reels: an endless furniture store —
+            // cold desaturated cyan-grey, pine rows like shelving aisles.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x081014), skyMid: UIColor(hex: 0x0E1C22),
+                skyBand: UIColor(hex: 0x12242A), skyHorizon: UIColor(hex: 0x162A30),
+                farColor: UIColor(hex: 0x14242A), nearColor: UIColor(hex: 0x04090B),
+                scenery: .pines,
+                mistColor: UIColor(hex: 0xC4DEE2), mistAlpha: 0.05...0.09, mistCount: 5, mistSpread: 55,
+                groundTop: UIColor(hex: 0x3C4245), groundMid: UIColor(hex: 0x242829),
+                groundBottom: UIColor(hex: 0x111415),
+                midColor: UIColor(hex: 0x0C1A1E),
+                swampColor: UIColor(hex: 0x0A1E24))
+        case .poppyFactory:
+            // peanut.play's Poppy Playtime reels: a toy factory at night —
+            // magenta-purple dark, twisted dead-tree silhouettes.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x100614), skyMid: UIColor(hex: 0x1A0A24),
+                skyBand: UIColor(hex: 0x220C30), skyHorizon: UIColor(hex: 0x2A1038),
+                farColor: UIColor(hex: 0x200B2E), nearColor: UIColor(hex: 0x08030F),
+                scenery: .deadTrees,
+                mistColor: UIColor(hex: 0xD8A8E8), mistAlpha: 0.04...0.09, mistCount: 6, mistSpread: 55,
+                groundTop: UIColor(hex: 0x3A2A3E), groundMid: UIColor(hex: 0x231628),
+                groundBottom: UIColor(hex: 0x110A14),
+                midColor: UIColor(hex: 0x140722),
+                swampColor: UIColor(hex: 0x180624))
         }
     }
 }
