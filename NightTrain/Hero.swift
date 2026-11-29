@@ -25,8 +25,8 @@ final class HeroNode: SKNode {
 
     /// Measured on the sprite: the rifle tip sits at the canvas right edge
     /// (x = +0.50 of the width from centre) on the barrel centerline,
-    /// 0.419 of the height up from the feet (v4.1 Jolly hero, grey rifle).
-    static let muzzleOffset = CGPoint(x: 0.50 * displayWidth, y: 0.419 * displayHeight)
+    /// 0.589 of the height up from the feet (v4.2 Jolly hero, grey rifle).
+    static let muzzleOffset = CGPoint(x: 0.50 * displayWidth, y: 0.589 * displayHeight)
 
     init(fur: HeroColor, isPlayer: Bool) {
         self.fur = fur
