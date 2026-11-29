@@ -6,11 +6,13 @@ enum SceneryKind {
     case pines, mountains, deadTrees
 }
 
-/// Look parameters for the background. Since v4 there is exactly ONE look
-/// for every stage — the video's night forest (DESIGN-FROM-VIDEO.md): dark
-/// navy sky, small white stars, NO moon, NO mountains, near-black teal pine
-/// silhouettes, grey ballast, and a dark teal swamp strip below the track.
-/// The stage index now only drives difficulty / enemy mix in GameScene.
+/// Look parameters for the background. Stage 1 is the video's night forest
+/// (DESIGN-FROM-VIDEO.md): dark navy sky, small white stars, NO moon,
+/// near-black teal pine silhouettes, grey ballast, dark teal swamp strip.
+/// Since v4.4 every stage has its OWN look (user's order: stages from
+/// peanut.play's video worlds, each stage visually distinct) — palette,
+/// silhouette kind (pines / mountains / dead trees), mist and the strip
+/// below the track all come from here.
 struct StageTheme {
     let skyTop: UIColor
     let skyMid: UIColor
@@ -28,18 +30,72 @@ struct StageTheme {
     let groundBottom: UIColor
     /// Silhouette color of the mid-depth scenery layer (between far and near).
     let midColor: UIColor
+    /// Color of the strip below the track (swamp / lake / mire / ember bed / sea).
+    let swampColor: UIColor
 
     static func theme(for stage: GameStage) -> StageTheme {
-        // One navy forest for all stages (v4).
-        return StageTheme(
-            skyTop: UIColor(hex: 0x060D1F), skyMid: UIColor(hex: 0x0A1A2E),
-            skyBand: UIColor(hex: 0x0C1F33), skyHorizon: UIColor(hex: 0x0E2233),
-            farColor: UIColor(hex: 0x0B1E2A), nearColor: UIColor(hex: 0x050D14),
-            scenery: .pines,
-            mistColor: UIColor(hex: 0xBFD0E8), mistAlpha: 0.05...0.11, mistCount: 6, mistSpread: 60,
-            groundTop: UIColor(hex: 0x3A4149), groundMid: UIColor(hex: 0x23282E),
-            groundBottom: UIColor(hex: 0x10151B),
-            midColor: UIColor(hex: 0x081620))
+        switch stage {
+        case .pineForest:
+            // The video's night forest (ground truth, DESIGN-FROM-VIDEO.md).
+            return StageTheme(
+                skyTop: UIColor(hex: 0x060D1F), skyMid: UIColor(hex: 0x0A1A2E),
+                skyBand: UIColor(hex: 0x0C1F33), skyHorizon: UIColor(hex: 0x0E2233),
+                farColor: UIColor(hex: 0x0B1E2A), nearColor: UIColor(hex: 0x050D14),
+                scenery: .pines,
+                mistColor: UIColor(hex: 0xBFD0E8), mistAlpha: 0.05...0.11, mistCount: 6, mistSpread: 60,
+                groundTop: UIColor(hex: 0x3A4149), groundMid: UIColor(hex: 0x23282E),
+                groundBottom: UIColor(hex: 0x10151B),
+                midColor: UIColor(hex: 0x081620),
+                swampColor: UIColor(hex: 0x0B2B31))
+        case .mistyMountains:
+            // Cold blue-grey peaks, heavy drifting mist, icy lake strip.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x0A1424), skyMid: UIColor(hex: 0x12233C),
+                skyBand: UIColor(hex: 0x16293F), skyHorizon: UIColor(hex: 0x1B3049),
+                farColor: UIColor(hex: 0x1A2E42), nearColor: UIColor(hex: 0x0A1826),
+                scenery: .mountains,
+                mistColor: UIColor(hex: 0xBFD0E8), mistAlpha: 0.10...0.20, mistCount: 10, mistSpread: 90,
+                groundTop: UIColor(hex: 0x454B54), groundMid: UIColor(hex: 0x272C33),
+                groundBottom: UIColor(hex: 0x12161C),
+                midColor: UIColor(hex: 0x12222F),
+                swampColor: UIColor(hex: 0x0D2233))
+        case .hauntedHollow:
+            // Deep violet-black hollow, twisted dead trees, thin violet mist.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x0D0618), skyMid: UIColor(hex: 0x150A26),
+                skyBand: UIColor(hex: 0x190D2E), skyHorizon: UIColor(hex: 0x1E1033),
+                farColor: UIColor(hex: 0x180E28), nearColor: UIColor(hex: 0x070310),
+                scenery: .deadTrees,
+                mistColor: UIColor(hex: 0xC9B8E8), mistAlpha: 0.04...0.09, mistCount: 5, mistSpread: 50,
+                groundTop: UIColor(hex: 0x33262E), groundMid: UIColor(hex: 0x1F171F),
+                groundBottom: UIColor(hex: 0x0D090E),
+                midColor: UIColor(hex: 0x100818),
+                swampColor: UIColor(hex: 0x160A24))
+        case .emberCanyon:
+            // Dusky ember canyon: burnt-orange horizon, dark ridge silhouettes.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x140806), skyMid: UIColor(hex: 0x241009),
+                skyBand: UIColor(hex: 0x2E1408), skyHorizon: UIColor(hex: 0x3A1A0A),
+                farColor: UIColor(hex: 0x2A130B), nearColor: UIColor(hex: 0x0F0603),
+                scenery: .mountains,
+                mistColor: UIColor(hex: 0xE8B98A), mistAlpha: 0.03...0.07, mistCount: 4, mistSpread: 45,
+                groundTop: UIColor(hex: 0x4A3226), groundMid: UIColor(hex: 0x2C1D14),
+                groundBottom: UIColor(hex: 0x170D08),
+                midColor: UIColor(hex: 0x1C0D07),
+                swampColor: UIColor(hex: 0x331105))
+        case .moonlitCoast:
+            // Bright teal night coast: pale pines, sea strip below the track.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x04101E), skyMid: UIColor(hex: 0x082036),
+                skyBand: UIColor(hex: 0x0A2942), skyHorizon: UIColor(hex: 0x0C3248),
+                farColor: UIColor(hex: 0x0A2436), nearColor: UIColor(hex: 0x04101A),
+                scenery: .pines,
+                mistColor: UIColor(hex: 0xBFE0E8), mistAlpha: 0.06...0.12, mistCount: 7, mistSpread: 70,
+                groundTop: UIColor(hex: 0x3E4442), groundMid: UIColor(hex: 0x242A28),
+                groundBottom: UIColor(hex: 0x101514),
+                midColor: UIColor(hex: 0x071A29),
+                swampColor: UIColor(hex: 0x0A3542))
+        }
     }
 }
 
@@ -117,7 +173,7 @@ final class ParallaxBackground: SKNode {
     private func buildSky() {
         let sky = SKSpriteNode(texture: TextureFactory.sky(
             size: sceneSize, top: theme.skyTop, mid: theme.skyMid,
-            band: theme.skyBand, horizon: theme.skyHorizon, key: "video"))
+            band: theme.skyBand, horizon: theme.skyHorizon, key: "s\(stage.rawValue)"))
         sky.size = sceneSize
         sky.position = CGPoint(x: sceneSize.width / 2, y: sceneSize.height / 2)
         sky.zPosition = -100
@@ -157,11 +213,18 @@ final class ParallaxBackground: SKNode {
 
     private func sceneryTexture(far: Bool) -> SKTexture {
         let color = far ? theme.farColor : theme.nearColor
-        return TextureFactory.pine(color: color, key: far ? "video-far" : "video-near")
+        let key = "s\(stage.rawValue)-\(far ? "far" : "near")"
+        switch theme.scenery {
+        case .pines:     return TextureFactory.pine(color: color, key: key)
+        case .mountains: return TextureFactory.mountain(color: color, key: key)
+        case .deadTrees: return TextureFactory.deadTree(color: color, key: key)
+        }
     }
 
-    /// Width-to-height ratio of one pine sprite.
-    private var sceneryAspect: CGFloat { 120.0 / 220.0 }
+    /// Width-to-height ratio of one scenery sprite, by silhouette kind.
+    private var sceneryAspect: CGFloat {
+        theme.scenery == .mountains ? 220.0 / 200.0 : 120.0 / 220.0
+    }
 
     private func buildSceneryLayer(far: Bool) {
         let tex = sceneryTexture(far: far)
@@ -169,7 +232,12 @@ final class ParallaxBackground: SKNode {
         var x: CGFloat = -60
         while x < sceneSize.width + 160 {
             let sprite = SKSpriteNode(texture: tex)
-            let h = far ? CGFloat.random(in: 120...180) : CGFloat.random(in: 170...250)
+            let h: CGFloat
+            if theme.scenery == .mountains {
+                h = far ? CGFloat.random(in: 90...140) : CGFloat.random(in: 130...190)
+            } else {
+                h = far ? CGFloat.random(in: 120...180) : CGFloat.random(in: 170...250)
+            }
             sprite.size = CGSize(width: h * sceneryAspect, height: h)
             sprite.anchorPoint = CGPoint(x: 0.5, y: 0)
             sprite.position = CGPoint(x: x, y: baseY)
@@ -182,7 +250,13 @@ final class ParallaxBackground: SKNode {
 
     /// Mid-depth pine layer, between the far and near silhouettes.
     private func buildMidLayer() {
-        let tex = TextureFactory.pine(color: theme.midColor, key: "video-mid")
+        let key = "s\(stage.rawValue)-mid"
+        let tex: SKTexture
+        switch theme.scenery {
+        case .pines:     tex = TextureFactory.pine(color: theme.midColor, key: key)
+        case .mountains: tex = TextureFactory.mountain(color: theme.midColor, key: key)
+        case .deadTrees: tex = TextureFactory.deadTree(color: theme.midColor, key: key)
+        }
         var x: CGFloat = -60
         while x < sceneSize.width + 200 {
             let sprite = SKSpriteNode(texture: tex)
@@ -221,7 +295,10 @@ final class ParallaxBackground: SKNode {
     }
 
     private func scenerySpacing(far: Bool) -> CGFloat {
-        far ? CGFloat.random(in: 55...120) : CGFloat.random(in: 90...170)
+        if theme.scenery == .mountains {
+            return far ? CGFloat.random(in: 30...70) : CGFloat.random(in: 40...90)
+        }
+        return far ? CGFloat.random(in: 55...120) : CGFloat.random(in: 90...170)
     }
 
     private func buildMist() {
@@ -244,7 +321,7 @@ final class ParallaxBackground: SKNode {
         let count = Int(ceil(sceneSize.width / tileW)) + 2
         for i in 0..<count {
             let tile = SKSpriteNode(texture: TextureFactory.groundStrip(
-                key: "video", top: theme.groundTop,
+                key: "s\(stage.rawValue)", top: theme.groundTop,
                 mid: theme.groundMid, bottom: theme.groundBottom))
             tile.size = CGSize(width: tileW, height: ParallaxBackground.groundHeight)
             tile.anchorPoint = CGPoint(x: 0, y: 0)
@@ -261,7 +338,7 @@ final class ParallaxBackground: SKNode {
         let tileW: CGFloat = 256
         let count = Int(ceil(sceneSize.width / tileW)) + 2
         for i in 0..<count {
-            let tile = SKSpriteNode(color: UIColor(hex: 0x0B2B31),
+            let tile = SKSpriteNode(color: theme.swampColor,
                                     size: CGSize(width: tileW, height: 56))
             tile.anchorPoint = CGPoint(x: 0, y: 0)
             tile.position = CGPoint(x: CGFloat(i) * tileW, y: 0)

@@ -149,8 +149,8 @@ final class HeroNode: SKNode {
         guard prone != isProne else { return }
         isProne = prone
         posture.removeAction(forKey: "prone")
-        let action = SKAction.rotateToAngle(prone ? -1.22 * facing : 0,
-                                            duration: 0.28, shortestUnitArc: true)
+        let action = SKAction.rotate(toAngle: prone ? -1.22 * facing : 0,
+                                     duration: 0.28, shortestUnitArc: true)
         action.timingMode = .easeOut
         posture.run(action, withKey: "prone")
     }

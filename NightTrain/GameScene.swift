@@ -47,6 +47,12 @@ final class GameScene: SKScene {
     private var background: ParallaxBackground!
     private var train: TrainNode!
     private var heroes: [HeroNode] = []          // heroes[0] is the player
+    // Player jump / double jump (v4.4, user's request): vertical offset of
+    // heroes[0] above the deck, its velocity, and jumps used since landing.
+    private var jumpY: CGFloat = 0
+    private var jumpVel: CGFloat = 0
+    private var jumpsUsed = 0
+    private var jumpButton: SKNode?
     private var hud: HUDNode!
     private var upgradePanel: UpgradePanel!
     private var overlayNode: SKNode?             // pause / game-over modal
@@ -150,6 +156,7 @@ final class GameScene: SKScene {
 
         hud = HUDNode(size: size)
         addChild(hud)
+        buildJumpButton()
         hud.setGems(0)
         hud.setTrainHP(current: trainHP, max: stats.maxTrainHP)
 
@@ -184,6 +191,7 @@ final class GameScene: SKScene {
     }
 
     private func buildHeroes() {
+        jumpY = 0; jumpVel = 0; jumpsUsed = 0
         // Team of 1–4: heroes stand evenly spaced across the wagon deck.
         // The player always takes the front slot (right, nearest the engine);
         // AI helpers fill the remaining slots leftward, in slot order.
@@ -411,6 +419,10 @@ final class GameScene: SKScene {
             pauseGame()
             return
         }
+        if phase == .fighting, findButtonName(at: point, names: ["btn_jump"]) != nil {
+            playerJump()
+            return
+        }
         isTouching = true
         touchPoint = point
     }
@@ -450,6 +462,51 @@ final class GameScene: SKScene {
 extension GameScene {
 
     /// Called from `update(_:)` in the main class (overrides can't live in extensions).
+    /// Builds the round JUMP button (bottom-right, fighting phase only).
+    private func buildJumpButton() {
+        let button = SKNode()
+        button.name = "btn_jump"
+        button.position = CGPoint(x: size.width - 64, y: 78)
+        button.zPosition = 190
+        let circle = SKShapeNode(circleOfRadius: 34)
+        circle.fillColor = UIColor.black.withAlphaComponent(0.45)
+        circle.strokeColor = Palette.brassLight
+        circle.lineWidth = 2.5
+        button.addChild(circle)
+        let arrow = UIBuilder.label("▲", size: 17, color: UIColor(hex: 0xFFE9A8))
+        arrow.position = CGPoint(x: 0, y: 13)
+        button.addChild(arrow)
+        let label = UIBuilder.label("JUMP", size: 15, color: UIColor(hex: 0xFFE9A8))
+        label.position = CGPoint(x: 0, y: -10)
+        button.addChild(label)
+        button.isHidden = true
+        addChild(button)
+        jumpButton = button
+    }
+
+    /// Jump — and a second jump mid-air (double jump, v4.4).
+    private func playerJump() {
+        guard let hero = heroes.first, jumpsUsed < 2 else { return }
+        jumpsUsed += 1
+        jumpVel = 980
+        if hero.isProne { hero.setProne(false) }
+        AudioEngine.shared.click()
+    }
+
+    private func updateJump(fdt: CGFloat) {
+        jumpButton?.isHidden = phase != .fighting
+        guard let hero = heroes.first else { return }
+        if jumpsUsed == 0 && jumpY == 0 { return }
+        jumpVel -= 2500 * fdt
+        jumpY += jumpVel * fdt
+        if jumpY <= 0 {
+            jumpY = 0
+            jumpVel = 0
+            jumpsUsed = 0
+        }
+        hero.position.y = TrainNode.deckY + 2 + jumpY
+    }
+
     func runGameLoop(_ currentTime: TimeInterval) {
         var dt = lastTime == 0 ? 0 : currentTime - lastTime
         lastTime = currentTime
@@ -467,6 +524,7 @@ extension GameScene {
         updateShake(dt: dt)
         updateStation(dt: dt, fdt: fdt)
         updateStationDeparture(fdt: fdt)
+        updateJump(fdt: fdt)
 
         if demoMode {
             if phase == .fighting, let hero = heroes.first {
@@ -1055,6 +1113,11 @@ extension GameScene {
         case .cannon:    // one fat barrel
             path.addRect(CGRect(x: -20, y: -3, width: 36, height: 9))
             path.addRect(CGRect(x: -26, y: -4, width: 8, height: 11))
+        case .burst:     // three short barrels
+            path.addRect(CGRect(x: -20, y: 4, width: 34, height: 3))
+            path.addRect(CGRect(x: -20, y: 0, width: 36, height: 3))
+            path.addRect(CGRect(x: -20, y: -4, width: 34, height: 3))
+            path.addRect(CGRect(x: -25, y: -3, width: 8, height: 9))
         case .rifle:
             path.addRect(CGRect(x: -20, y: 0, width: 38, height: 4))
         }
@@ -1175,7 +1238,7 @@ extension GameScene {
             gems += 25
             hud.setGems(gems)
             onStageCleared?(stage)
-            if stage == .hauntedHollow {
+            if stage == .moonlitCoast {
                 phase = .victory
                 showOverlay(title: "🏆 VICTORY!",
                             titleColor: UIColor(hex: 0xFFE9A8),

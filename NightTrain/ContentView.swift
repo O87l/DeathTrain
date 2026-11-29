@@ -107,7 +107,7 @@ final class GameStore: ObservableObject {
     /// Called when a stage's boss falls: unlocks the following stage.
     func unlockStage(after cleared: GameStage) {
         let nextRaw = cleared.rawValue + 1
-        if nextRaw <= GameStage.hauntedHollow.rawValue, nextRaw > unlockedStage.rawValue {
+        if nextRaw <= GameStage.moonlitCoast.rawValue, nextRaw > unlockedStage.rawValue {
             unlockedStage = GameStage(rawValue: nextRaw) ?? unlockedStage
             saveProfile()
         }
@@ -256,6 +256,13 @@ private struct GameView: View {
             DispatchQueue.main.async { store.recordWave(wave) }
         }
         gameScene.demoMode = ProcessInfo.processInfo.arguments.contains("-demoAutoplay")
+        // Screenshot pipeline: -demoStage N starts the demo on stage N.
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-demoStage"),
+           i + 1 < ProcessInfo.processInfo.arguments.count,
+           let raw = Int(ProcessInfo.processInfo.arguments[i + 1]),
+           let demoStage = GameStage(rawValue: raw) {
+            gameScene.stage = demoStage
+        }
         gameScene.onExitToMenu = {
             DispatchQueue.main.async { store.exitToMenu() }
         }

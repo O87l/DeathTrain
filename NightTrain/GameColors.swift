@@ -62,12 +62,16 @@ enum GameStage: Int, CaseIterable {
     case pineForest = 0
     case mistyMountains
     case hauntedHollow
+    case emberCanyon
+    case moonlitCoast
 
     var displayName: String {
         switch self {
         case .pineForest:     return "Pine Forest"
         case .mistyMountains: return "Misty Mountains"
         case .hauntedHollow:  return "Haunted Hollow"
+        case .emberCanyon:    return "Ember Canyon"
+        case .moonlitCoast:   return "Moonlit Coast"
         }
     }
 
