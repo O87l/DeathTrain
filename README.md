@@ -1,10 +1,45 @@
 # Death Train
 
 A 2D side-view train-defense shooter for iPhone (landscape), built with a
-SwiftUI shell hosting a SpriteKit scene. All artwork is **procedural** —
-every texture is drawn in code at runtime, so the project has zero image
-assets. (Audio is the one exception: seven small generated sound files,
-see below.)
+SwiftUI shell hosting a SpriteKit scene. Artwork was procedural through v3;
+v4 adds painted sprites (see below). (Audio: seven small generated sound
+files, see below.)
+
+## v4 — the video re-art
+
+The whole look is rebuilt from **DESIGN-FROM-VIDEO.md** — frame-by-frame
+notes on the source video, and the *only* design source for this version.
+Painted sprites live in `NightTrain/Sprites/` (a folder reference, loaded
+via `SpriteTex` in Effects.swift); every use falls back to the old
+procedural texture if an asset is missing.
+
+- **The train:** a small **yellow loco** + yellow carriage + brown open
+  **flatbed** (no roof — the video's battle wagon is open) and a trailing
+  dark-red **mine cart**. Heroes stand on the flatbed deck.
+- **The station & the portal:** clear Wave 2 and the train stops at a
+  **station**; its cyan **portal** transforms the loco into the dark
+  **armoured form** — spiked roof plate, yellow cab slats — and mounts the
+  big blue-grey **turret** on the flatbed (barrel pointing back at the
+  monster). The turret is no longer sold in the panel; its damage scales
+  with the Damage upgrade. The between-wave panel is now the station's
+  "⛽ STATION — PORTAL ENHANCEMENTS" (Damage / Fire Rate / Armor).
+- **The boss:** the red spider-train monster with the huge white grinning
+  face, as a sprite that faces right (no flip). Its HP bar floats **above
+  the monster** (white bar, red fill) — the HUD boss bar is gone. Below
+  55% HP it **leaps on top of the wagon** every 9–12s, dealing 8 dmg/s
+  until 120 damage knocks it off (or it leaps back after 3.5s).
+- **Spiders:** all five kinds are the video's small **red spiders** —
+  scaled/tinted per kind, legs baked in, movement sold by a scuttle
+  animation; HP mini-bars restyled to white bar + red fill.
+- **Heroes:** the video crew's colors — blue, green, purple, mauve —
+  as painted hooded sprites with the rifle baked in (mirrored when aiming
+  left, leaning into the aim). The 12-color palette is retired.
+- **World:** one navy night forest for all stages (the stage index now
+  only drives difficulty): no moon, no mountains, near-black teal pines,
+  grey ballast, and a dark teal **swamp strip** below the track. Trackside
+  **rock mounds** scroll by; about every other one carries a **green gem
+  cluster** (HP 20) — shoot it off for 3 gems. The game's one resource is
+  now the bright-green gem everywhere (drops, HUD, pickups).
 
 ## v3 — the chase update
 

@@ -91,6 +91,9 @@ struct PlayerStats {
     var damageLevel = 0
     var fireRateLevel = 0
     var armorLevel = 0
+    /// Legacy field (v3's panel turret track). v4 grants the turret via the
+    /// station portal instead — this stays only so old code paths compile;
+    /// nothing reads it for gating anymore.
     var turretLevel = 0
 
     func level(of kind: UpgradeKind) -> Int {
@@ -116,11 +119,14 @@ struct PlayerStats {
     var maxTrainHP: Double { 100 + Double(armorLevel) * 40 }
     var helperDamage: Double { 6 + Double(damageLevel) * 1.5 }
     var helperFireRate: Double { 1.2 }                                 // shots / second
-    var turretDamage: Double { 8 + Double(turretLevel) * 3 }
-    var turretFireRate: Double { turretLevel == 0 ? 0 : 1.4 + Double(turretLevel) * 0.7 }
+    /// v4: the turret arrives with the armoured form (station portal), and
+    /// its damage scales with the DAMAGE upgrade instead of its own track.
+    var turretDamage: Double { 8 + Double(damageLevel) * 2 }
+    var turretFireRate: Double { 2.1 }                                 // shots / second
 }
 
 /// Full-screen panel shown between waves: spend gems, then start the next wave.
+/// v4: reskinned as the STATION's portal-enhancement panel (cyan accents).
 /// Buttons are named nodes ("buy_<kind>", "next_wave"); GameScene hit-tests
 /// them at scene level and calls back into `refresh`/`show`/`hide`.
 final class UpgradePanel: SKNode {
@@ -128,8 +134,12 @@ final class UpgradePanel: SKNode {
     private let gemsLabel: SKLabelNode
     private var rows: [UpgradeKind: (level: SKLabelNode, cost: SKLabelNode, button: SKNode)] = [:]
 
+    /// The tracks sold at the station. The Turret is NOT sold anymore — it
+    /// arrives with the armoured form at the wave-2 station event.
+    static let displayKinds: [UpgradeKind] = [.damage, .fireRate, .armor]
+
     init(size: CGSize) {
-        gemsLabel = UIBuilder.label("💎 0", size: 22, color: Palette.gemCore)
+        gemsLabel = UIBuilder.label("💎 0", size: 22, color: UIColor(hex: 0x7FEFFF))
         super.init()
 
         let dim = SKSpriteNode(color: UIColor.black.withAlphaComponent(0.45), size: size)
@@ -137,22 +147,28 @@ final class UpgradePanel: SKNode {
         dim.zPosition = -1
         addChild(dim)
 
-        let panel = UIBuilder.panel(size: CGSize(width: 660, height: 500),
-                                    fill: UIColor(hex: 0x182238), alpha: 0.96)
+        let panel = UIBuilder.panel(size: CGSize(width: 660, height: 440),
+                                    fill: UIColor(hex: 0x0E2231), alpha: 0.96)
         panel.position = CGPoint(x: size.width / 2, y: size.height / 2)
         addChild(panel)
 
-        let title = UIBuilder.label("WAVE CLEARED!", size: 34, color: UIColor(hex: 0xFFE9A8))
-        title.position = CGPoint(x: 0, y: 208)
+        let title = UIBuilder.label("⛽ STATION — PORTAL ENHANCEMENTS", size: 29,
+                                    color: UIColor(hex: 0x7FEFFF))
+        title.position = CGPoint(x: 0, y: 172)
         panel.addChild(title)
+        // Cyan rule under the title
+        let rule = SKSpriteNode(color: UIColor(hex: 0x37C8E8), size: CGSize(width: 420, height: 2))
+        rule.position = CGPoint(x: 0, y: 148)
+        rule.alpha = 0.7
+        panel.addChild(rule)
 
-        gemsLabel.position = CGPoint(x: 0, y: 168)
+        gemsLabel.position = CGPoint(x: 0, y: 118)
         panel.addChild(gemsLabel)
 
-        // One row per upgrade track
-        let kinds = UpgradeKind.allCases
+        // One row per upgrade track sold at the station
+        let kinds = UpgradePanel.displayKinds
         for (index, kind) in kinds.enumerated() {
-            let y = 108 - CGFloat(index) * 76
+            let y = 58 - CGFloat(index) * 76
             let nameLabel = UIBuilder.label(kind.title, size: 22)
             nameLabel.horizontalAlignmentMode = .left
             nameLabel.position = CGPoint(x: -300, y: y + 12)
@@ -176,8 +192,8 @@ final class UpgradePanel: SKNode {
         }
 
         let next = UIBuilder.button(title: "NEXT WAVE ▶", size: CGSize(width: 280, height: 58),
-                                    fill: UIColor(hex: 0xB3541E), name: "next_wave", fontSize: 24)
-        next.position = CGPoint(x: 0, y: -212)
+                                    fill: UIColor(hex: 0x0E5A6E), name: "next_wave", fontSize: 24)
+        next.position = CGPoint(x: 0, y: -172)
         panel.addChild(next)
 
         zPosition = 200

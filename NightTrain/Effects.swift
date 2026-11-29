@@ -1,6 +1,24 @@
 import SpriteKit
 import UIKit
 
+/// Painted sprites shipped in the `Sprites` folder reference (v4 re-art —
+/// see DESIGN-FROM-VIDEO.md, the only design source). Every caller falls back
+/// to a procedural TextureFactory texture when a sprite is missing, so a
+/// missing asset can never crash the game.
+enum SpriteTex {
+
+    private static var cache: [String: SKTexture] = [:]
+
+    static func texture(_ name: String) -> SKTexture? {
+        if let tex = cache[name] { return tex }
+        guard let path = Bundle.main.path(forResource: "Sprites/\(name)", ofType: "png"),
+              let image = UIImage(contentsOfFile: path) else { return nil }
+        let tex = SKTexture(image: image)
+        cache[name] = tex
+        return tex
+    }
+}
+
 /// All artwork in Death Train is procedural: every texture is drawn once with
 /// CoreGraphics and then reused by many nodes (performance + no asset files).
 enum TextureFactory {
@@ -424,9 +442,11 @@ enum TextureFactory {
         }
     }
 
-    /// Collectible gem (teal diamond with facets + sparkle).
+    /// Collectible gem — v4: the painted GREEN gem from the video; the
+    /// procedural teal diamond below stays as the missing-asset fallback.
     static func gem() -> SKTexture {
-        cached("gem") {
+        if let sprite = SpriteTex.texture("gem_green") { return sprite }
+        return cached("gem") {
             makeTexture(size: CGSize(width: 44, height: 44)) { ctx, _ in
                 let path = CGMutablePath()
                 path.move(to: CGPoint(x: 22, y: 3))

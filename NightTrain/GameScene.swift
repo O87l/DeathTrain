@@ -11,7 +11,7 @@ final class GameScene: SKScene {
 
     // Set by ContentView before presentation
     /// Fur color per hero slot; slot 0 is the player. Count = team size (1–4).
-    var teamColors: [HeroColor] = [.dustyBlue]
+    var teamColors: [HeroColor] = [.slateBlue]
     /// The player's display name ("" → the hero is tagged "YOU").
     var playerName: String = ""
     /// The stage this run starts on.
@@ -22,6 +22,10 @@ final class GameScene: SKScene {
     /// (ContentView persists the best wave reached).
     var onWaveReached: ((Int) -> Void)?
     var onExitToMenu: (() -> Void)?
+    /// Demo autoplay hook (screenshots workflow): auto-aims, auto-dismisses
+    /// panels, takes no damage, and starts at wave 4 already armoured.
+    var demoMode = false
+    private var demoPanelTimer: Double = 0
 
     // Options (set by ContentView from the persisted settings)
     /// Graphics = Low: fewer particles and mist layers.
@@ -29,7 +33,7 @@ final class GameScene: SKScene {
     /// Screen Shake toggle from Options.
     var screenShakeEnabled = true
 
-    private enum Phase { case fighting, intermission, stageClear, victory, gameOver }
+    private enum Phase { case fighting, intermission, station, stageClear, victory, gameOver }
     private var phase: Phase = .fighting
     private var isGamePaused = false
     private var didSetup = false
@@ -52,6 +56,18 @@ final class GameScene: SKScene {
     private var gems = 0
     private var wave = 0
     private var trainHP: Double = 100
+
+    // Station event (v4): the first wave-2 clear of a run stops at the
+    // station; its cyan portal grants the armoured form + turret.
+    private var armoredForm = false
+    private var stationDone = false
+    private var stationNode: SKSpriteNode?
+    private var stationStep = 0            // 0 = approaching, 1 = holding
+    private var stationTimer: Double = 0
+    private var atStation = false          // panel open while stopped there
+    private var stationDeparting = false
+    /// World scroll multiplier: eases to 0 at the station, back to 1 after.
+    private var scrollFactor: CGFloat = 1
 
     // Combat state
     private struct Bullet {
@@ -155,14 +171,23 @@ final class GameScene: SKScene {
         addChild(vignette)
 
         registerAppStateObservers()
-        startWave(1)
+        if demoMode { applyDemoSetup() }
+        startWave(demoMode ? 4 : 1)
+    }
+
+    /// Demo mode starts at wave 4 with the armoured form already granted
+    /// and the station event already passed.
+    private func applyDemoSetup() {
+        armoredForm = true
+        stationDone = true
+        train.setArmoredForm(true)
     }
 
     private func buildHeroes() {
         // Team of 1–4: heroes stand evenly spaced across the wagon deck.
         // The player always takes the front slot (right, nearest the engine);
         // AI helpers fill the remaining slots leftward, in slot order.
-        let colors = teamColors.isEmpty ? [HeroColor.dustyBlue] : Array(teamColors.prefix(4))
+        let colors = teamColors.isEmpty ? [HeroColor.slateBlue] : Array(teamColors.prefix(4))
         let count = colors.count
         let left: CGFloat = 168, right: CGFloat = 456
         let slotX: [CGFloat] = (0..<count).map { i in
@@ -172,7 +197,8 @@ final class GameScene: SKScene {
             let isPlayer = i == 0
             let x = isPlayer ? slotX[count - 1] : slotX[count - 2 - (i - 1)]
             let hero = HeroNode(fur: colors[i], isPlayer: isPlayer)
-            hero.position = CGPoint(x: x, y: TrainNode.deckY + 55)
+            // v4 hero origin is at the feet: stand them on the deck line.
+            hero.position = CGPoint(x: x, y: TrainNode.deckY + 2)
             hero.zPosition = 4
             if isPlayer {
                 hero.showName(playerName.isEmpty ? "YOU" : playerName)
@@ -204,6 +230,10 @@ final class GameScene: SKScene {
 
     private func startWave(_ n: Int) {
         wave = n
+        if atStation {
+            atStation = false
+            stationDeparting = true
+        }
         onWaveReached?(difficultyWave)
         hud.setStageWave(stage: stage.rawValue + 1, wave: n)
         phase = .fighting
@@ -224,16 +254,14 @@ final class GameScene: SKScene {
 
     private func spawnBoss() {
         let b = BossNode(hp: 850 + Double(difficultyWave) * 130)
-        // v3: the boss comes from BEHIND. It spawns off the left edge flipped,
-        // so its face/boiler front points right, toward the wagon's rear.
+        // The boss comes from BEHIND (left). The charles sprite faces RIGHT
+        // already — toward the train — so no flip is needed (v4). Its HP bar
+        // floats above the boss itself; there is no HUD boss bar anymore.
         b.position = CGPoint(x: -320, y: 336)
-        b.xScale = -1
         b.zPosition = 5
         worldNode.addChild(b)
         boss = b
         AudioEngine.shared.roar()
-        hud.showBossBar(true)
-        hud.setBossHP(fraction: 1)
         // The train surges ahead to open up the chase space behind it.
         trainGroup.removeAction(forKey: "bossShift")
         let shift = SKAction.moveTo(x: 190, duration: 1.6)
@@ -430,10 +458,29 @@ extension GameScene {
         let fdt = CGFloat(dt)
 
         // The world always scrolls — even between waves the train rolls on.
-        background.update(dt: fdt)
-        train.update(dt: fdt, worldSpeed: ParallaxBackground.groundSpeed)
+        // At the station the scroll eases to a stop (scrollFactor).
+        if phase != .station && !atStation {
+            scrollFactor = min(1, scrollFactor + fdt * 0.8)
+        }
+        background.update(dt: fdt * scrollFactor)
+        train.update(dt: fdt, worldSpeed: ParallaxBackground.groundSpeed * scrollFactor)
         updateShake(dt: dt)
+        updateStation(dt: dt, fdt: fdt)
+        updateStationDeparture(fdt: fdt)
 
+        if demoMode {
+            if phase == .fighting, let hero = heroes.first {
+                isTouching = true
+                if let target = nearestEnemyPosition(to: hero.position, maxRange: 1400) { touchPoint = target }
+                demoPanelTimer = 0
+            } else if phase == .intermission {
+                demoPanelTimer += dt
+                if demoPanelTimer > 2.5 { upgradePanel.hide(); startWave(wave + 1) }
+            } else if phase == .stageClear {
+                demoPanelTimer += dt
+                if demoPanelTimer > 2.5 { nextStage() }
+            }
+        }
         guard phase == .fighting else { return }
 
         updateSpawning(dt: dt)
@@ -525,23 +572,67 @@ extension GameScene {
         }
     }
 
-    /// The v3 chase: the flipped boss enters from the left, hovers behind the
-    /// wagon (its boiler front ~50pt off the wagon's rear), lunges in to bite,
-    /// then falls back. Sustained fire shoves it backwards (knockbackOffset);
-    /// below 35% HP it enrages — faster lunges, fiercer eyes.
+    /// The chase: the boss enters from the left, hovers behind the wagon
+    /// (its teeth ~50pt off the wagon's rear), lunges in to bite, then falls
+    /// back. Sustained fire shoves it backwards (knockbackOffset); below 35%
+    /// HP it enrages — faster lunges, fiercer eyes. Below 55% HP it also
+    /// LEAPS ON TOP of the wagon every 9–12s (the video's climb attack):
+    /// up to 3.5s up there dealing 8 dmg/s, until 120 damage knocks it off
+    /// (arc back + 0.8s stun) or it leaps back on its own. Minions pause
+    /// spawning for the whole climb.
     private func updateBoss(dt: Double) {
         guard let boss = boss else { return }
         let fdt = CGFloat(dt)
         let shift = trainGroup.position.x
         // Sustained fire shoves the chaser back; it claws the distance back.
         boss.knockbackOffset = min(0, boss.knockbackOffset + (boss.enraged ? 30 : 20) * fdt)
-        // Hover point: the flipped front (~198pt right of the boss centre)
-        // sits just behind the wagon's rear edge (x=112 in train space).
-        let hoverX = shift - 135 + boss.knockbackOffset
+        // Hover point: the sprite's front (teeth at +198 from the boss
+        // centre) sits just behind the wagon's rear edge (x=135 train space).
+        let hoverX = shift - 112 + boss.knockbackOffset
         if !boss.enraged && boss.hpFraction < 0.35 {
             boss.setEnraged()
             AudioEngine.shared.roar()
         }
+
+        // The climb owns positioning while it runs.
+        switch boss.climbState {
+        case .leapingUp, .leapingBack:
+            boss.climbT += dt / 0.55
+            let t = min(1, boss.climbT)
+            let arc = sin(CGFloat(t) * .pi) * 90
+            boss.position = CGPoint(
+                x: boss.climbFrom.x + (boss.climbTo.x - boss.climbFrom.x) * CGFloat(t),
+                y: boss.climbFrom.y + (boss.climbTo.y - boss.climbFrom.y) * CGFloat(t) + arc)
+            if t >= 1 {
+                if boss.climbState == .leapingUp {
+                    boss.climbState = .onTop
+                    boss.topTimer = 0
+                    boss.topDamageTaken = 0
+                    boss.topDamageTick = 0
+                } else {
+                    boss.climbState = .stunned
+                    boss.stunTimer = 0.8
+                }
+            }
+            return
+        case .onTop:
+            // Centred over the wagon, sprite bottom at deck + hero height.
+            boss.position = CGPoint(x: 320 + shift, y: 545)
+            boss.topTimer += dt
+            boss.topDamageTick += dt
+            while boss.topDamageTick >= 0.5 {
+                boss.topDamageTick -= 0.5
+                damageTrain(4)   // 8 dmg/s in half-second bites
+            }
+            if boss.topTimer >= 3.5 { beginBossLeapBack(boss) }
+            return
+        case .stunned:
+            boss.stunTimer -= dt
+            if boss.stunTimer <= 0 { boss.climbState = .none }
+        case .none:
+            break
+        }
+
         switch boss.chaseState {
         case .entering:
             boss.position.x += 150 * fdt
@@ -552,15 +643,25 @@ extension GameScene {
             }
         case .hovering:
             // Drift back to the hover point (this is where knockback shows),
-            // bobbing via the body's own idle action, counting down to a lunge.
+            // counting down to a lunge — or, below 55% HP, to a climb.
             let dx = hoverX - boss.position.x
             let step = 95 * fdt
             boss.position.x += abs(dx) < step ? dx : (dx > 0 ? step : -step)
-            boss.lungeTimer -= dt
-            if boss.lungeTimer <= 0 { boss.chaseState = .lunging }
+            if boss.climbState == .none {
+                boss.climbCooldown -= dt
+                if boss.hpFraction < 0.55 && boss.climbCooldown <= 0 {
+                    boss.climbState = .leapingUp
+                    boss.climbT = 0
+                    boss.climbFrom = boss.position
+                    boss.climbTo = CGPoint(x: 320 + shift, y: 545)
+                } else {
+                    boss.lungeTimer -= dt
+                    if boss.lungeTimer <= 0 { boss.chaseState = .lunging }
+                }
+            }
         case .lunging:
             boss.position.x += 265 * fdt
-            if boss.position.x + 198 >= 112 + shift - 4 {
+            if boss.position.x + 198 >= 132 + shift - 4 {
                 damageTrain(boss.biteDamage)
                 shake(magnitude: 4, duration: 0.25)
                 boss.chaseState = .retreating
@@ -573,14 +674,24 @@ extension GameScene {
                                               : Double.random(in: 3.5...5.0)
             }
         }
-        if boss.chaseState != .entering {
+        if boss.chaseState != .entering && boss.climbState == .none {
             boss.minionTimer += dt
             if boss.minionTimer >= 4.5 && spiders.count < 7 {
                 boss.minionTimer = 0
                 spawnMinion(from: boss)
             }
         }
-        hud.setBossHP(fraction: boss.hpFraction)
+    }
+
+    /// Sends the boss arcing back from the wagon top to its hover point and
+    /// re-arms the climb cooldown (9–12s). Used when its top timer ends and
+    /// when fire knocks it off (see updateBullets).
+    private func beginBossLeapBack(_ boss: BossNode) {
+        boss.climbState = .leapingBack
+        boss.climbT = 0
+        boss.climbFrom = boss.position
+        boss.climbTo = CGPoint(x: trainGroup.position.x - 112 + boss.knockbackOffset, y: 336)
+        boss.climbCooldown = Double.random(in: 9...12)
     }
 
     // MARK: Venom (spitter projectiles)
@@ -653,8 +764,9 @@ extension GameScene {
             hero.playRecoil()
             Effects.muzzleFlash(at: muzzle, angle: angle, in: worldNode)
         }
-        // Wagon turret (upgrade): auto-fires from the cab roof.
-        if stats.turretLevel > 0 {
+        // Flatbed turret: arrives with the armoured form (station portal);
+        // its damage scales with the Damage upgrade (see PlayerStats).
+        if armoredForm {
             turretCooldown -= dt
             let base = train.convert(TrainNode.turretBasePos, to: worldNode)
             if let target = nearestEnemyPosition(to: base, maxRange: 1050) {
@@ -713,6 +825,16 @@ extension GameScene {
             let d = boss.position.distance(to: point)
             if d < bestDist { best = boss.position }
         }
+        // Fallback target: a gem rock's cluster, when no enemy is in range —
+        // this is what lets the helpers (and the turret) farm gem rocks.
+        if best == nil {
+            for prop in background.rocks where prop.hasGems {
+                guard let cluster = prop.gemCluster else { continue }
+                let p = cluster.convert(CGPoint.zero, to: worldNode)
+                let d = p.distance(to: point)
+                if d < bestDist { bestDist = d; best = p }
+            }
+        }
         return best
     }
 
@@ -762,6 +884,12 @@ extension GameScene {
                 let push = max(bullet.knockback * 0.3, CGFloat(bullet.damage) * 0.22)
                 boss.knockbackOffset = max(-120, boss.knockbackOffset - push)
                 if boss.takeDamage(bullet.damage) { bossDied = true }
+                // Fire piles up while he rides the wagon top: at 120 damage
+                // he is knocked off (arc back + brief stun).
+                if !bossDied && boss.climbState == .onTop {
+                    boss.topDamageTaken += bullet.damage
+                    if boss.topDamageTaken >= 120 { beginBossLeapBack(boss) }
+                }
             }
             if !consumed {
                 // Venom blobs can be shot down mid-flight.
@@ -788,6 +916,28 @@ extension GameScene {
                             if spider.state == .biting { spider.state = .crawling }
                         }
                         if spider.takeDamage(bullet.damage) { deadSpiders.append(spider) }
+                        break
+                    }
+                }
+            }
+            if !consumed {
+                // Gem rocks: the cluster on a rock's top is a target (HP 20).
+                // Shattering it drops 3 green gem pickups that fly to the HUD.
+                for prop in background.rocks where prop.hasGems {
+                    guard let cluster = prop.gemCluster else { continue }
+                    let clusterPos = cluster.convert(CGPoint.zero, to: worldNode)
+                    if pos.distance(to: clusterPos) < 48 {
+                        consumed = true
+                        Effects.hitSparks(at: pos, in: worldNode)
+                        AudioEngine.shared.hit()
+                        prop.hp -= bullet.damage
+                        if prop.hp <= 0 {
+                            background.shatterGemRock(prop)
+                            for i in 0..<3 {
+                                dropGem(at: CGPoint(x: clusterPos.x + CGFloat(i - 1) * 22,
+                                                    y: clusterPos.y + 6), value: 1)
+                            }
+                        }
                         break
                     }
                 }
@@ -828,7 +978,6 @@ extension GameScene {
         dropGem(at: boss.position, value: 60)
         boss.removeFromParent()
         self.boss = nil
-        hud.showBossBar(false)
         // The chase is over: the train eases back to its normal position.
         trainGroup.removeAction(forKey: "bossShift")
         let back = SKAction.moveTo(x: 0, duration: 1.2)
@@ -941,10 +1090,15 @@ extension GameScene {
 
     /// Center banner announcing the new weapon (same pattern as wave banners).
     private func showWeaponBanner(_ kind: WeaponKind) {
+        showCenterBanner("\(kind.displayName)!", color: UIColor(hex: 0xFFE9A8))
+    }
+
+    /// Generic center banner (weapon pickups, the station transformation…).
+    private func showCenterBanner(_ text: String, color: UIColor) {
         let banner = SKNode()
         banner.zPosition = 150
         banner.position = CGPoint(x: size.width / 2, y: size.height / 2 + 40)
-        let title = UIBuilder.label("\(kind.displayName)!", size: 40, color: UIColor(hex: 0xFFE9A8))
+        let title = UIBuilder.label(text, size: 40, color: color)
         banner.addChild(title)
         banner.alpha = 0
         banner.setScale(0.85)
@@ -961,7 +1115,7 @@ extension GameScene {
         gems += value
         hud.setGems(gems)
         let gem = SKSpriteNode(texture: TextureFactory.gem())
-        gem.size = CGSize(width: 26, height: 26)
+        gem.size = CGSize(width: 21, height: 26)   // green gem sprite aspect
         gem.position = position
         gem.zPosition = 300
         addChild(gem)
@@ -984,6 +1138,7 @@ extension GameScene {
     }
 
     private func damageTrain(_ amount: Double) {
+        if demoMode { return }
         guard phase == .fighting else { return }
         trainHP -= amount
         Haptics.impact()
@@ -1021,10 +1176,114 @@ extension GameScene {
             }
             return
         }
-        phase = .intermission
         gems += 5 + wave
         hud.setGems(gems)
+        // v4 station event: the FIRST wave-2 clear of a run stops at the
+        // station — portal transformation first, then the panel. Later
+        // clears open the (station-reskinned) panel directly.
+        if wave == 2 && !stationDone {
+            stationDone = true
+            startStationSequence()
+            return
+        }
+        phase = .intermission
         upgradePanel.show(stats: stats, gems: gems)
+    }
+
+    // MARK: Station event (v4)
+
+    /// Spawns the station ahead on the right; the approach runs in
+    /// updateStation until the train "arrives" (the world scroll eases out).
+    private func startStationSequence() {
+        phase = .station
+        stationStep = 0
+        stationTimer = 0
+        let node: SKSpriteNode
+        if let tex = SpriteTex.texture("station") {
+            node = SKSpriteNode(texture: tex)
+            node.size = CGSize(width: 380 * tex.size().width / tex.size().height, height: 380)
+        } else {
+            node = SKSpriteNode(color: UIColor(hex: 0x8A939E), size: CGSize(width: 300, height: 380))
+        }
+        node.anchorPoint = CGPoint(x: 0.5, y: 0)
+        node.position = CGPoint(x: 1440, y: ParallaxBackground.groundHeight)
+        node.zPosition = 1
+        worldNode.addChild(node)
+        stationNode = node
+    }
+
+    private func updateStation(dt: Double, fdt: CGFloat) {
+        guard phase == .station, let station = stationNode else { return }
+        if stationStep == 0 {
+            // The station's left edge stops at x=800, just ahead of the loco
+            // front (770). Ease the world scroll to 0 over the last ~320pt.
+            let stopCenterX: CGFloat = 800 + station.size.width / 2
+            let remaining = station.position.x - stopCenterX
+            scrollFactor = min(1, max(0.10, remaining / 320))
+            station.position.x -= ParallaxBackground.groundSpeed * scrollFactor * fdt
+            if station.position.x <= stopCenterX + 2 {
+                station.position.x = stopCenterX
+                stationStep = 1
+                stationTimer = 0
+                scrollFactor = 0
+            }
+        } else {
+            scrollFactor = 0
+            stationTimer += dt
+            if stationTimer >= 0.6 { finishStationSequence() }
+        }
+    }
+
+    /// Portal flash → armoured form + turret → banner → station panel.
+    private func finishStationSequence() {
+        if let station = stationNode {
+            // Bright cyan glow pulse at the portal door + over the train.
+            let door = SKSpriteNode(texture: TextureFactory.radialGlow(color: UIColor(hex: 0x54E0FF), key: "cyan"))
+            door.size = CGSize(width: 460, height: 460)
+            door.position = CGPoint(x: station.position.x + 28,
+                                    y: ParallaxBackground.groundHeight + 117)
+            door.blendMode = .add
+            door.alpha = 0
+            door.zPosition = 60
+            worldNode.addChild(door)
+            door.run(SKAction.sequence([
+                SKAction.fadeAlpha(to: 0.9, duration: 0.15),
+                SKAction.fadeAlpha(to: 0, duration: 0.7),
+                SKAction.removeFromParent()
+            ]))
+        }
+        let flash = SKSpriteNode(texture: TextureFactory.radialGlow(color: UIColor(hex: 0x54E0FF), key: "cyan"))
+        flash.size = CGSize(width: 1150, height: 760)
+        flash.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        flash.blendMode = .add
+        flash.alpha = 0
+        flash.zPosition = 95
+        addChild(flash)
+        flash.run(SKAction.sequence([
+            SKAction.fadeAlpha(to: 0.5, duration: 0.15),
+            SKAction.fadeAlpha(to: 0, duration: 0.8),
+            SKAction.removeFromParent()
+        ]))
+        AudioEngine.shared.gem()
+        AudioEngine.shared.click()
+        train.setArmoredForm(true)
+        armoredForm = true
+        atStation = true
+        showCenterBanner("ARMOURED TRAIN + TURRET ONLINE", color: UIColor(hex: 0x7FEFFF))
+        phase = .intermission
+        upgradePanel.show(stats: stats, gems: gems)
+    }
+
+    /// After the station panel, the next wave departs: the station scrolls
+    /// away behind the train and is removed off-screen.
+    private func updateStationDeparture(fdt: CGFloat) {
+        guard stationDeparting, let station = stationNode else { return }
+        station.position.x -= ParallaxBackground.groundSpeed * scrollFactor * fdt
+        if station.position.x < -420 {
+            station.removeFromParent()
+            stationNode = nil
+            stationDeparting = false
+        }
     }
 
     /// Advances to the next stage: fresh themed background, full repair,
@@ -1039,7 +1298,6 @@ extension GameScene {
         trainGroup.position = .zero
         trainHP = stats.maxTrainHP
         hud.setTrainHP(current: trainHP, max: stats.maxTrainHP)
-        hud.showBossBar(false)
         background.removeFromParent()
         background = ParallaxBackground(size: size, stage: stage, lowGraphics: lowGraphics)
         background.zPosition = -10
@@ -1083,7 +1341,6 @@ extension GameScene {
         if kind == .armor {
             trainHP = min(stats.maxTrainHP, trainHP + 40)
         }
-        if kind == .turret { train.setTurretOwned(true) }
         hud.setGems(gems)
         hud.setTrainHP(current: trainHP, max: stats.maxTrainHP)
         upgradePanel.refresh(stats: stats, gems: gems)
@@ -1168,13 +1425,21 @@ extension GameScene {
         worldNode.speed = 1
         background.speed = 1
         clearField()
-        hud.showBossBar(false)
         trainGroup.removeAllActions()
         trainGroup.position = .zero
         currentWeapon = .rifle
         hud.setWeapon(WeaponKind.rifle.displayName)
         stats = PlayerStats()
-        train.setTurretOwned(false)
+        // The armoured form is per-run: a fresh run starts yellow again.
+        train.setArmoredForm(false)
+        armoredForm = false
+        stationDone = false
+        stationNode?.removeFromParent()
+        stationNode = nil
+        stationDeparting = false
+        atStation = false
+        scrollFactor = 1
+        if demoMode { applyDemoSetup() }
         gems = 0
         endlessMode = false
         trainHP = stats.maxTrainHP

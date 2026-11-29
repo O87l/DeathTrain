@@ -21,6 +21,7 @@
 		CC000000000000000000000C /* Upgrades.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000C /* Upgrades.swift */; };
 		CC000000000000000000000D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000E /* Assets.xcassets */; };
 		CC000000000000000000000E /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000F /* AudioEngine.swift */; };
+		CC0000000000000000000016 /* Sprites in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000017 /* Sprites */; };
 		CC000000000000000000000F /* music.m4a in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000010 /* music.m4a */; };
 		CC0000000000000000000010 /* shot.wav in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000011 /* shot.wav */; };
 		CC0000000000000000000011 /* hit.wav in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000012 /* hit.wav */; };
@@ -40,6 +41,7 @@
 		BB0000000000000000000007 /* Spider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spider.swift; sourceTree = "<group>"; };
 		BB0000000000000000000008 /* Boss.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Boss.swift; sourceTree = "<group>"; };
 		BB0000000000000000000009 /* Background.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Background.swift; sourceTree = "<group>"; };
+		BB0000000000000000000017 /* Sprites */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sprites; sourceTree = "<group>"; };
 		BB000000000000000000000A /* Effects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Effects.swift; sourceTree = "<group>"; };
 		BB000000000000000000000B /* HUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HUD.swift; sourceTree = "<group>"; };
 		BB000000000000000000000C /* Upgrades.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Upgrades.swift; sourceTree = "<group>"; };
@@ -95,6 +97,7 @@
 				BB0000000000000000000007 /* Spider.swift */,
 				BB0000000000000000000008 /* Boss.swift */,
 				BB0000000000000000000009 /* Background.swift */,
+				BB0000000000000000000017 /* Sprites */,
 				BB000000000000000000000A /* Effects.swift */,
 				BB000000000000000000000B /* HUD.swift */,
 				BB000000000000000000000C /* Upgrades.swift */,
@@ -185,6 +188,7 @@
 				CC0000000000000000000013 /* death.wav in Resources */,
 				CC0000000000000000000014 /* roar.wav in Resources */,
 				CC0000000000000000000015 /* click.wav in Resources */,
+				CC0000000000000000000016 /* Sprites in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

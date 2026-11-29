@@ -59,8 +59,9 @@ enum UIBuilder {
     }
 }
 
-/// The heads-up display: gem counter, wave number, train HP bar, boss bar,
+/// The heads-up display: gem counter, wave number, train HP bar,
 /// and a pause button. All children of the scene (never shaken / scrolled).
+/// (v4: no boss bar here — the boss's HP bar floats above the boss itself.)
 final class HUDNode: SKNode {
 
     private let gemsLabel: SKLabelNode
@@ -68,18 +69,16 @@ final class HUDNode: SKNode {
     private let waveLabel: SKLabelNode
     private let hpFill: SKSpriteNode
     private let hpText: SKLabelNode
-    private let bossBarGroup = SKNode()
-    private let bossFill: SKSpriteNode
     private let hpMaxWidth: CGFloat = 284
-    private let bossMaxWidth: CGFloat = 514
 
     init(size: CGSize) {
         // --- Gems (top-left) ---
         let gemPanel = UIBuilder.panel(size: CGSize(width: 158, height: 46),
                                        fill: UIColor(hex: 0x141C2C), alpha: 0.78, cornerRadius: 14)
         gemPanel.position = CGPoint(x: 92, y: size.height - 38)
+        // v4: the painted GREEN gem (kept at its natural tall aspect).
         let gemIcon = SKSpriteNode(texture: TextureFactory.gem())
-        gemIcon.size = CGSize(width: 27, height: 27)
+        gemIcon.size = CGSize(width: 22, height: 27)
         gemIcon.position = CGPoint(x: -58, y: 0)
         gemPanel.addChild(gemIcon)
         gemsLabel = UIBuilder.label("0", size: 24)
@@ -121,49 +120,6 @@ final class HUDNode: SKNode {
         hpText.position = CGPoint(x: 138, y: 0)
         hpPanel.addChild(hpText)
 
-        // --- Boss bar (top-center, below the wave label) ---
-        let bossTitle = UIBuilder.label("☠ DEATH SPIDER ☠", size: 17,
-                                        color: UIColor(hex: 0xFF9A8A))
-        bossTitle.position = CGPoint(x: 0, y: 20)
-        bossBarGroup.addChild(bossTitle)
-        let bossBG = SKSpriteNode(color: UIColor.black.withAlphaComponent(0.55),
-                                  size: CGSize(width: bossMaxWidth + 6, height: 17))
-        bossBG.position = CGPoint(x: 0, y: -2)
-        bossBarGroup.addChild(bossBG)
-        bossFill = SKSpriteNode(color: UIColor(hex: 0xE5484D),
-                                size: CGSize(width: bossMaxWidth, height: 13))
-        bossFill.anchorPoint = CGPoint(x: 0, y: 0.5)
-        bossFill.position = CGPoint(x: -bossMaxWidth / 2, y: -2)
-        bossBarGroup.addChild(bossFill)
-        // Skull marker at the left end of the boss bar
-        let skull = SKNode()
-        let skullHead = SKShapeNode(circleOfRadius: 10)
-        skullHead.fillColor = UIColor(hex: 0xE8E4DA)
-        skullHead.strokeColor = UIColor.black.withAlphaComponent(0.4)
-        skullHead.lineWidth = 1
-        skull.addChild(skullHead)
-        let jaw = SKShapeNode(rectOf: CGSize(width: 12, height: 7), cornerRadius: 2)
-        jaw.fillColor = UIColor(hex: 0xE8E4DA)
-        jaw.strokeColor = .clear
-        jaw.position = CGPoint(x: 0, y: -9)
-        skull.addChild(jaw)
-        for ex in [-4, 4] as [CGFloat] {
-            let eye = SKShapeNode(circleOfRadius: 2.6)
-            eye.fillColor = UIColor(hex: 0xE5484D)
-            eye.strokeColor = .clear
-            eye.position = CGPoint(x: ex, y: 1)
-            skull.addChild(eye)
-        }
-        let nose = SKShapeNode(circleOfRadius: 1.4)
-        nose.fillColor = UIColor.black.withAlphaComponent(0.6)
-        nose.strokeColor = .clear
-        nose.position = CGPoint(x: 0, y: -3)
-        skull.addChild(nose)
-        skull.position = CGPoint(x: -bossMaxWidth / 2 - 18, y: -2)
-        bossBarGroup.addChild(skull)
-        bossBarGroup.position = CGPoint(x: size.width / 2, y: size.height - 96)
-        bossBarGroup.isHidden = true
-
         // --- Pause button (top-right corner) ---
         let pause = UIBuilder.button(title: "II", size: CGSize(width: 46, height: 46),
                                      fill: UIColor(hex: 0x141C2C).withAlphaComponent(0.78),
@@ -175,7 +131,6 @@ final class HUDNode: SKNode {
         addChild(weaponPanel)
         addChild(waveLabel)
         addChild(hpPanel)
-        addChild(bossBarGroup)
         addChild(pause)
         zPosition = 100
     }
@@ -208,13 +163,5 @@ final class HUDNode: SKNode {
         hpFill.color = fraction > 0.5 ? UIColor(hex: 0x7ED67E)
                        : (fraction > 0.25 ? UIColor(hex: 0xFFC46B) : UIColor(hex: 0xFF6B5E))
         hpText.text = "\(Int(ceil(current)))"
-    }
-
-    func showBossBar(_ show: Bool) {
-        bossBarGroup.isHidden = !show
-    }
-
-    func setBossHP(fraction: CGFloat) {
-        bossFill.size.width = bossMaxWidth * max(0, fraction)
     }
 }

@@ -1,57 +1,44 @@
 import UIKit
 import SwiftUI
 
-/// The twelve fur colors for the heroes.
-/// Muted pastels ONLY — no white, no black, no vivid colors (user's explicit rule).
-/// New cases are appended so existing raw values (persisted in UserDefaults) stay stable.
+/// The four hero colors (v4). Each color is a painted sprite taken from the
+/// source video's crew (blue / green / purple, plus mauve for the 4th seat) —
+/// see DESIGN-FROM-VIDEO.md. Persisted as rawValue in UserDefaults; values
+/// saved by older versions (4...11) no longer resolve and safely fall back
+/// to the default (slateBlue) wherever the store decodes them.
 enum HeroColor: Int, CaseIterable {
-    case dustyBlue = 0
-    case dustyPink
+    case slateBlue = 0
     case sageGreen
-    case lavender
-    case peach
-    case butterYellow
-    case dustyTeal
-    case mutedCoral
-    case lilacGrey
-    case paleOlive
-    case powderRose
-    case mutedSky
+    case violet
+    case mauve
 
     var displayName: String {
         switch self {
-        case .dustyBlue:   return "Dusty Blue"
-        case .dustyPink:   return "Dusty Pink"
-        case .sageGreen:   return "Sage Green"
-        case .lavender:    return "Lavender"
-        case .peach:       return "Peach"
-        case .butterYellow: return "Butter Yellow"
-        case .dustyTeal:   return "Dusty Teal"
-        case .mutedCoral:  return "Muted Coral"
-        case .lilacGrey:   return "Lilac Grey"
-        case .paleOlive:   return "Pale Olive"
-        case .powderRose:  return "Powder Rose"
-        case .mutedSky:    return "Muted Sky"
+        case .slateBlue: return "Slate Blue"
+        case .sageGreen: return "Sage Green"
+        case .violet:    return "Violet"
+        case .mauve:     return "Mauve"
         }
     }
 
-    /// Hex value of the fur color.
-    /// v3: every color deepened into its dusk version (same hue family,
-    /// markedly darker and moodier) — still no white, no black, no vivid.
+    /// Name of the painted hero sprite in the Sprites folder.
+    var spriteName: String {
+        switch self {
+        case .slateBlue: return "hero_blue"
+        case .sageGreen: return "hero_green"
+        case .violet:    return "hero_purple"
+        case .mauve:     return "hero_mauve"
+        }
+    }
+
+    /// Hex approximating the sprite's hood color (lobby swatches, previews,
+    /// and the procedural fallback hero).
     var hex: UInt32 {
         switch self {
-        case .dustyBlue:   return 0x54708C
-        case .dustyPink:   return 0x96626E
-        case .sageGreen:   return 0x66785C
-        case .lavender:    return 0x6E6394
-        case .peach:       return 0xA97850
-        case .butterYellow: return 0xAB9257
-        case .dustyTeal:   return 0x4E7A72
-        case .mutedCoral:  return 0x9C6550
-        case .lilacGrey:   return 0x776C7C
-        case .paleOlive:   return 0x7D8060
-        case .powderRose:  return 0x9A767C
-        case .mutedSky:    return 0x5F7684
+        case .slateBlue: return 0x476B9B
+        case .sageGreen: return 0x5E7A52
+        case .violet:    return 0x684C9C
+        case .mauve:     return 0x87596F
         }
     }
 
@@ -115,12 +102,14 @@ enum Palette {
     static let spiderDark = UIColor(hex: 0x201B29)
     static let spiderEye = UIColor(hex: 0xFF5252)
 
-    static let gemCore = UIColor(hex: 0x7FE7DC)
-    static let gemDeep = UIColor(hex: 0x2BB3A3)
+    /// v4: the game's one resource is the bright-GREEN gem from the video.
+    static let gemCore = UIColor(hex: 0x8CF58A)
+    static let gemDeep = UIColor(hex: 0x27A24B)
 
-    static let nightTop = UIColor(hex: 0x0B1026)
-    static let nightMid = UIColor(hex: 0x16264D)
-    static let nightHorizon = UIColor(hex: 0x2C4A73)
+    /// v4 night sky (DESIGN-FROM-VIDEO.md): deep navy, no moon.
+    static let nightTop = UIColor(hex: 0x060D1F)
+    static let nightMid = UIColor(hex: 0x0A1A2E)
+    static let nightHorizon = UIColor(hex: 0x0E2233)
 }
 
 extension UIColor {

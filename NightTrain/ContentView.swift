@@ -8,7 +8,7 @@ final class GameStore: ObservableObject {
     enum Screen { case mainMenu, lobby, online, options, howToPlay, playing }
     @Published var screen: Screen = .mainMenu
     /// Fur color per hero slot; slot 0 is the player. Count = team size (1–4).
-    @Published var teamColors: [HeroColor] = [.dustyBlue, .dustyPink, .sageGreen, .lavender]
+    @Published var teamColors: [HeroColor] = [.slateBlue, .sageGreen, .violet, .mauve]
     @Published var playerName: String = ""
     @Published var selectedStage: GameStage = .pineForest
     @Published var unlockedStage: GameStage = .pineForest
@@ -85,7 +85,7 @@ final class GameStore: ObservableObject {
     func setTeamSize(_ size: Int) {
         let clamped = min(4, max(1, size))
         while teamColors.count < clamped {
-            let next = HeroColor.allCases.first { !teamColors.contains($0) } ?? .dustyBlue
+            let next = HeroColor.allCases.first { !teamColors.contains($0) } ?? .slateBlue
             teamColors.append(next)
         }
         while teamColors.count > clamped { teamColors.removeLast() }
@@ -227,7 +227,10 @@ struct ContentView: View {
         }
         .background(Color(red: 0.03, green: 0.02, blue: 0.08))
         .statusBarHidden(true)
-        .onAppear { AudioEngine.shared.startMusic() }
+        .onAppear {
+            AudioEngine.shared.startMusic()
+            if ProcessInfo.processInfo.arguments.contains("-demoAutoplay") { store.startGame() }
+        }
     }
 }
 
@@ -252,6 +255,7 @@ private struct GameView: View {
         gameScene.onWaveReached = { wave in
             DispatchQueue.main.async { store.recordWave(wave) }
         }
+        gameScene.demoMode = ProcessInfo.processInfo.arguments.contains("-demoAutoplay")
         gameScene.onExitToMenu = {
             DispatchQueue.main.async { store.exitToMenu() }
         }
@@ -537,7 +541,7 @@ private struct MainMenuView: View {
                 .foregroundColor(Color(red: 0.66, green: 0.72, blue: 0.92))
 
             HStack(spacing: 14) {
-                HeroPreview(color: store.teamColors.first ?? .dustyBlue)
+                HeroPreview(color: store.teamColors.first ?? .slateBlue)
                     .frame(width: 150, height: 150)
                     .scaleEffect(0.52)
                     .frame(width: 78, height: 78)
@@ -1180,10 +1184,13 @@ private struct HowToPlayView: View {
             helpRow("👆", "Drag & hold anywhere — your hero aims and fires his rifle at your finger.")
             helpRow("🤝", "Teammates auto-fire at the nearest spider. Bigger team, more firepower.")
             helpRow("🚂", "Protect the train — bites and venom splashes cost HP. At zero HP, the run is over.")
-            helpRow("💎", "Spiders drop gems. Collect them and spend them between waves.")
-            helpRow("⬆️", "Upgrades: Rifle Damage, Fire Rate, Train Armor (+repair) and the Wagon Turret.")
+            helpRow("💎", "Spiders drop green gems. Collect them and spend them between waves.")
+            helpRow("⬆️", "Station upgrades: Rifle Damage, Fire Rate and Train Armor (+repair).")
+            helpRow("⛽", "After Wave 2 you stop at a STATION — step through its cyan portal and your train becomes the ARMOURED form, with a TURRET mounted on the flatbed.")
+            helpRow("💚", "Some trackside rocks carry a cluster of green gems — shoot it off (your teammates help) for bonus gems.")
             helpRow("🧰", "Golden crates drop from dead spiders (tanks always drop one) — grab the new weapon inside!")
-            helpRow("☠️", "Every 5th wave, the Death Spider boss chases you from behind. Kill it to clear the stage.")
+            helpRow("☠️", "Every 5th wave, the spider-train boss chases you from behind. Kill it to clear the stage.")
+            helpRow("🕷️", "When the boss is weakened, it LEAPS ON TOP of your wagon and tears at it — pour fire into it to knock it off!")
             helpRow("🏆", "Clear all 3 stages to win — then keep riding in Endless Mode.")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1205,16 +1212,16 @@ private struct HowToPlayView: View {
     private var legendCard: some View {
         VStack(alignment: .leading, spacing: 9) {
             sectionTitle("KNOW YOUR SPIDERS")
-            legendRow(color: Color(red: 0.29, green: 0.26, blue: 0.35), size: 38,
-                      name: "CRAWLER", trait: "The basic biter — a dark round body. Marches in and chews the train.")
-            legendRow(color: Color(red: 0.23, green: 0.20, blue: 0.27), size: 30,
-                      name: "SPEEDER", trait: "Small and slim with extra-long legs. Very fast, and weaves side to side.")
-            legendRow(color: Color(red: 0.24, green: 0.20, blue: 0.31), size: 38,
-                      name: "WEBBER", trait: "Round belly with a pale spiral mark. Drops in from the sky on a web thread.")
-            legendRow(color: Color(red: 0.31, green: 0.36, blue: 0.20), size: 40,
-                      name: "SPITTER", trait: "Swollen green sac with purple veins. Stops at range and lobs venom — shoot the blobs down!")
-            legendRow(color: Color(red: 0.14, green: 0.12, blue: 0.18), size: 48,
-                      name: "TANK", trait: "A giant in iron armor plates. Slow, huge HP, and bites three times as hard.")
+            legendRow(color: Color(red: 0.85, green: 0.16, blue: 0.14), size: 38,
+                      name: "CRAWLER", trait: "The basic biter — a round bright-red body. Marches in and chews the train.")
+            legendRow(color: Color(red: 0.92, green: 0.32, blue: 0.26), size: 30,
+                      name: "SPEEDER", trait: "A smaller red spider on thin legs. Very fast, and weaves side to side.")
+            legendRow(color: Color(red: 0.90, green: 0.45, blue: 0.25), size: 38,
+                      name: "WEBBER", trait: "Red with an orange tint. Drops in from the sky on a web thread.")
+            legendRow(color: Color(red: 0.62, green: 0.75, blue: 0.35), size: 40,
+                      name: "SPITTER", trait: "Red with a sickly green tint. Stops at range and lobs venom — shoot the blobs down!")
+            legendRow(color: Color(red: 0.45, green: 0.20, blue: 0.22), size: 48,
+                      name: "TANK", trait: "A giant dark-tinted red spider. Slow, huge HP, and bites three times as hard.")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .menuCard()

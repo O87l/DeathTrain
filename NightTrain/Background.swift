@@ -1,12 +1,16 @@
 import SpriteKit
 
-/// What the two parallax scenery layers are drawn as.
+/// What the parallax scenery layers are drawn as. (v4: the world is always
+/// the pine forest — the enum stays for the texture factory's sake.)
 enum SceneryKind {
     case pines, mountains, deadTrees
 }
 
-/// All per-stage look parameters: sky gradient, scenery silhouette colors,
-/// moon size/tint, mist density and the rail-bed ballast colors.
+/// Look parameters for the background. Since v4 there is exactly ONE look
+/// for every stage — the video's night forest (DESIGN-FROM-VIDEO.md): dark
+/// navy sky, small white stars, NO moon, NO mountains, near-black teal pine
+/// silhouettes, grey ballast, and a dark teal swamp strip below the track.
+/// The stage index now only drives difficulty / enemy mix in GameScene.
 struct StageTheme {
     let skyTop: UIColor
     let skyMid: UIColor
@@ -15,8 +19,6 @@ struct StageTheme {
     let farColor: UIColor
     let nearColor: UIColor
     let scenery: SceneryKind
-    let moonScale: CGFloat
-    let moonTint: UIColor
     let mistColor: UIColor
     let mistAlpha: ClosedRange<CGFloat>
     let mistCount: Int
@@ -26,52 +28,38 @@ struct StageTheme {
     let groundBottom: UIColor
     /// Silhouette color of the mid-depth scenery layer (between far and near).
     let midColor: UIColor
-    /// Silhouette color of the distant mountain ridge (stages 1–2 only).
-    let ridgeColor: UIColor
 
     static func theme(for stage: GameStage) -> StageTheme {
-        switch stage {
-        case .pineForest:
-            // v3 horror grade: skies darkened ~25% deeper than v2.2
-            return StageTheme(
-                skyTop: UIColor(hex: 0x061524), skyMid: UIColor(hex: 0x081A2B),
-                skyBand: UIColor(hex: 0x163B47), skyHorizon: UIColor(hex: 0x23505C),
-                farColor: UIColor(hex: 0x14324A), nearColor: UIColor(hex: 0x0A1E30),
-                scenery: .pines, moonScale: 1.0, moonTint: UIColor(hex: 0xF5EFD8),
-                mistColor: UIColor(hex: 0xBFD0E8), mistAlpha: 0.065...0.145, mistCount: 5, mistSpread: 54,
-                groundTop: UIColor(hex: 0x24333D), groundMid: UIColor(hex: 0x111A20),
-                groundBottom: UIColor(hex: 0x080F13),
-                midColor: UIColor(hex: 0x0F2740), ridgeColor: UIColor(hex: 0x1A3D5C))
-        case .mistyMountains:
-            // Purple dusk graded toward teal so the world stays one family
-            return StageTheme(
-                skyTop: UIColor(hex: 0x0C142A), skyMid: UIColor(hex: 0x172C40),
-                skyBand: UIColor(hex: 0x214453), skyHorizon: UIColor(hex: 0x36545F),
-                farColor: UIColor(hex: 0x1D3249), nearColor: UIColor(hex: 0x0E1D2E),
-                scenery: .mountains, moonScale: 1.1, moonTint: UIColor(hex: 0xEDE6F5),
-                mistColor: UIColor(hex: 0xCFC4E4), mistAlpha: 0.13...0.26, mistCount: 7, mistSpread: 64,
-                groundTop: UIColor(hex: 0x2A3038), groundMid: UIColor(hex: 0x171C24),
-                groundBottom: UIColor(hex: 0x0B0F14),
-                midColor: UIColor(hex: 0x16283E), ridgeColor: UIColor(hex: 0x27455F))
-        case .hauntedHollow:
-            // Sickly teal-green, the darkest of the three
-            return StageTheme(
-                skyTop: UIColor(hex: 0x051A20), skyMid: UIColor(hex: 0x092933),
-                skyBand: UIColor(hex: 0x103E4A), skyHorizon: UIColor(hex: 0x175047),
-                farColor: UIColor(hex: 0x0E3038), nearColor: UIColor(hex: 0x061A20),
-                scenery: .deadTrees, moonScale: 1.5, moonTint: UIColor(hex: 0xDFF5D8),
-                mistColor: UIColor(hex: 0xBFE8D8), mistAlpha: 0.13...0.285, mistCount: 8, mistSpread: 84,
-                groundTop: UIColor(hex: 0x20302C), groundMid: UIColor(hex: 0x111C18),
-                groundBottom: UIColor(hex: 0x060C0A),
-                midColor: UIColor(hex: 0x0A2830), ridgeColor: UIColor(hex: 0x123A42))
-        }
+        // One navy forest for all stages (v4).
+        return StageTheme(
+            skyTop: UIColor(hex: 0x060D1F), skyMid: UIColor(hex: 0x0A1A2E),
+            skyBand: UIColor(hex: 0x0C1F33), skyHorizon: UIColor(hex: 0x0E2233),
+            farColor: UIColor(hex: 0x0B1E2A), nearColor: UIColor(hex: 0x050D14),
+            scenery: .pines,
+            mistColor: UIColor(hex: 0xBFD0E8), mistAlpha: 0.05...0.11, mistCount: 6, mistSpread: 60,
+            groundTop: UIColor(hex: 0x3A4149), groundMid: UIColor(hex: 0x23282E),
+            groundBottom: UIColor(hex: 0x10151B),
+            midColor: UIColor(hex: 0x081620))
     }
 }
 
-/// Layered night background: gradient sky, twinkling stars, a glowing moon,
-/// two depths of scenery silhouettes, drifting mist, and the scrolling rail bed.
-/// Each layer moves at its own speed to sell the train's motion.
-/// The look is fully parameterized by the active stage's theme.
+/// One trackside rock mound scrolling past with the world. About every
+/// other rock carries a cluster of green gems on top: a hittable target
+/// (HP 20) that GameScene tracks through `ParallaxBackground.rocks`.
+final class RockProp {
+    let node: SKSpriteNode
+    /// The gem cluster node on the rock's top, nil once shattered (or for
+    /// plain rocks, from the start).
+    var gemCluster: SKNode?
+    var hp: Double = 20
+    init(node: SKSpriteNode) { self.node = node }
+    var hasGems: Bool { gemCluster != nil }
+}
+
+/// Layered night background: gradient sky, twinkling stars, three depths of
+/// pine silhouettes, drifting mist, the scrolling rail bed with a teal swamp
+/// strip below it, and trackside rock props. Each layer moves at its own
+/// speed to sell the train's motion.
 final class ParallaxBackground: SKNode {
 
     static let groundHeight: CGFloat = 176
@@ -84,16 +72,21 @@ final class ParallaxBackground: SKNode {
     private let sceneSize: CGSize
     private var starTiles: [SKSpriteNode] = []
     private var groundTiles: [SKSpriteNode] = []
-    private var ridgeLayer: [SKSpriteNode] = []
+    private var swampTiles: [SKSpriteNode] = []
     private var farLayer: [SKSpriteNode] = []
     private var midLayer: [SKSpriteNode] = []
     private var nearLayer: [SKSpriteNode] = []
     private var mists: [SKSpriteNode] = []
-    /// Slow independent drifters: haze bands, ground fog, grass tufts.
+    /// Slow independent drifters: haze bands, ground fog, grass tufts, swamp streaks.
     private var drifters: [(node: SKSpriteNode, speed: CGFloat, span: CGFloat)] = []
 
+    /// Trackside rocks currently on screen (scene coordinates — this node
+    /// sits at the scene origin). GameScene hit-tests gem rocks against it.
+    private(set) var rocks: [RockProp] = []
+    private var rockTimer: CGFloat = 16
+    private var rockCount = 0
+
     private let starSpeed: CGFloat = 5
-    private let ridgeSpeed: CGFloat = 14
     private let farSpeed: CGFloat = 26
     private let midSpeed: CGFloat = 45
     private let mistSpeed: CGFloat = 13
@@ -108,14 +101,13 @@ final class ParallaxBackground: SKNode {
         super.init()
         buildSky()
         buildStars()
-        buildMoon()
-        buildRidgeLayer()
         buildSceneryLayer(far: true)
         buildHaze()
         buildMidLayer()
         buildMist()
         buildSceneryLayer(far: false)
         buildGround()
+        buildSwamp()
         buildGroundFog()
         buildForeground()
     }
@@ -125,7 +117,7 @@ final class ParallaxBackground: SKNode {
     private func buildSky() {
         let sky = SKSpriteNode(texture: TextureFactory.sky(
             size: sceneSize, top: theme.skyTop, mid: theme.skyMid,
-            band: theme.skyBand, horizon: theme.skyHorizon, key: "s\(stage.rawValue)"))
+            band: theme.skyBand, horizon: theme.skyHorizon, key: "video"))
         sky.size = sceneSize
         sky.position = CGPoint(x: sceneSize.width / 2, y: sceneSize.height / 2)
         sky.zPosition = -100
@@ -163,46 +155,13 @@ final class ParallaxBackground: SKNode {
         }
     }
 
-    private func buildMoon() {
-        let glow = SKSpriteNode(texture: TextureFactory.radialGlow(color: theme.moonTint, key: "moon", size: 300))
-        glow.size = CGSize(width: 390 * theme.moonScale, height: 390 * theme.moonScale)
-        glow.position = CGPoint(x: 1130, y: 636)
-        glow.blendMode = .add
-        glow.alpha = 0.6
-        glow.zPosition = -86
-        addChild(glow)
-        let pulse = SKAction.sequence([
-            SKAction.scale(to: 1.05, duration: 3.2),
-            SKAction.scale(to: 0.98, duration: 3.2)
-        ])
-        pulse.timingMode = .easeInEaseOut
-        glow.run(SKAction.repeatForever(pulse))
-        let moon = SKSpriteNode(texture: TextureFactory.moon())
-        moon.size = CGSize(width: 104 * theme.moonScale, height: 104 * theme.moonScale)
-        moon.position = glow.position
-        moon.color = theme.moonTint
-        moon.colorBlendFactor = 0.25
-        moon.zPosition = -85
-        addChild(moon)
-    }
-
     private func sceneryTexture(far: Bool) -> SKTexture {
         let color = far ? theme.farColor : theme.nearColor
-        let key = "s\(stage.rawValue)-\(far ? "far" : "near")"
-        switch theme.scenery {
-        case .pines:     return TextureFactory.pine(color: color, key: key)
-        case .mountains: return TextureFactory.mountain(color: color, key: key)
-        case .deadTrees: return TextureFactory.deadTree(color: color, key: key)
-        }
+        return TextureFactory.pine(color: color, key: far ? "video-far" : "video-near")
     }
 
-    /// Width-to-height ratio of one scenery sprite for the active scenery kind.
-    private var sceneryAspect: CGFloat {
-        switch theme.scenery {
-        case .pines, .deadTrees: return 120.0 / 220.0
-        case .mountains:         return 220.0 / 200.0
-        }
-    }
+    /// Width-to-height ratio of one pine sprite.
+    private var sceneryAspect: CGFloat { 120.0 / 220.0 }
 
     private func buildSceneryLayer(far: Bool) {
         let tex = sceneryTexture(far: far)
@@ -210,11 +169,7 @@ final class ParallaxBackground: SKNode {
         var x: CGFloat = -60
         while x < sceneSize.width + 160 {
             let sprite = SKSpriteNode(texture: tex)
-            let h: CGFloat
-            switch theme.scenery {
-            case .mountains: h = far ? CGFloat.random(in: 150...210) : CGFloat.random(in: 200...280)
-            default:         h = far ? CGFloat.random(in: 120...180) : CGFloat.random(in: 170...250)
-            }
+            let h = far ? CGFloat.random(in: 120...180) : CGFloat.random(in: 170...250)
             sprite.size = CGSize(width: h * sceneryAspect, height: h)
             sprite.anchorPoint = CGPoint(x: 0.5, y: 0)
             sprite.position = CGPoint(x: x, y: baseY)
@@ -225,58 +180,30 @@ final class ParallaxBackground: SKNode {
         }
     }
 
-    /// Generic scenery-layer builder used by the ridge and mid layers.
-    private func makeScenery(kind: SceneryKind, color: UIColor, key: String,
-                             heights: ClosedRange<CGFloat>, spacing: ClosedRange<CGFloat>,
-                             baseY: CGFloat, z: CGFloat) -> [SKSpriteNode] {
-        let tex: SKTexture
-        switch kind {
-        case .pines:     tex = TextureFactory.pine(color: color, key: key)
-        case .mountains: tex = TextureFactory.mountain(color: color, key: key)
-        case .deadTrees: tex = TextureFactory.deadTree(color: color, key: key)
-        }
-        let aspect: CGFloat = kind == .mountains ? 220.0 / 200.0 : 120.0 / 220.0
-        var sprites: [SKSpriteNode] = []
+    /// Mid-depth pine layer, between the far and near silhouettes.
+    private func buildMidLayer() {
+        let tex = TextureFactory.pine(color: theme.midColor, key: "video-mid")
         var x: CGFloat = -60
         while x < sceneSize.width + 200 {
             let sprite = SKSpriteNode(texture: tex)
-            let h = CGFloat.random(in: heights)
-            sprite.size = CGSize(width: h * aspect, height: h)
+            let h = CGFloat.random(in: 140...205)
+            sprite.size = CGSize(width: h * sceneryAspect, height: h)
             sprite.anchorPoint = CGPoint(x: 0.5, y: 0)
-            sprite.position = CGPoint(x: x, y: baseY)
-            sprite.zPosition = z
+            sprite.position = CGPoint(x: x, y: ParallaxBackground.groundHeight - 10)
+            sprite.zPosition = -50
             addChild(sprite)
-            sprites.append(sprite)
-            x += CGFloat.random(in: spacing)
+            midLayer.append(sprite)
+            x += CGFloat.random(in: 75...140)
         }
-        return sprites
-    }
-
-    /// Distant mountain ridge behind everything (stages 1–2 only).
-    private func buildRidgeLayer() {
-        guard stage != .hauntedHollow else { return }
-        ridgeLayer = makeScenery(kind: .mountains, color: theme.ridgeColor,
-                                 key: "s\(stage.rawValue)-ridge",
-                                 heights: 180...280, spacing: 150...280,
-                                 baseY: ParallaxBackground.groundHeight - 2, z: -70)
-    }
-
-    /// Mid-depth scenery layer, between the far and near silhouettes.
-    private func buildMidLayer() {
-        let heights: ClosedRange<CGFloat> = theme.scenery == .mountains ? 165...235 : 140...205
-        let spacing: ClosedRange<CGFloat> = theme.scenery == .mountains ? 120...210 : 75...140
-        midLayer = makeScenery(kind: theme.scenery, color: theme.midColor,
-                               key: "s\(stage.rawValue)-mid",
-                               heights: heights, spacing: spacing,
-                               baseY: ParallaxBackground.groundHeight - 10, z: -50)
     }
 
     /// Translucent haze bands floating between the scenery depths.
+    /// (Alpha slightly lower than v3, per the video's clearer night.)
     private func buildHaze() {
         let bands: [(y: CGFloat, z: CGFloat, alpha: CGFloat, speed: CGFloat)] = [
-            (ParallaxBackground.groundHeight + 128, -65, 0.13, 19),
-            (ParallaxBackground.groundHeight + 92, -55, 0.16, 33),
-            (ParallaxBackground.groundHeight + 58, -45, 0.13, 55)
+            (ParallaxBackground.groundHeight + 128, -65, 0.10, 19),
+            (ParallaxBackground.groundHeight + 92, -55, 0.12, 33),
+            (ParallaxBackground.groundHeight + 58, -45, 0.10, 55)
         ]
         for (i, band) in bands.enumerated() {
             for j in 0..<2 {
@@ -294,10 +221,7 @@ final class ParallaxBackground: SKNode {
     }
 
     private func scenerySpacing(far: Bool) -> CGFloat {
-        switch theme.scenery {
-        case .mountains: return far ? CGFloat.random(in: 90...180) : CGFloat.random(in: 140...240)
-        default:         return far ? CGFloat.random(in: 55...120) : CGFloat.random(in: 90...170)
-        }
+        far ? CGFloat.random(in: 55...120) : CGFloat.random(in: 90...170)
     }
 
     private func buildMist() {
@@ -320,7 +244,7 @@ final class ParallaxBackground: SKNode {
         let count = Int(ceil(sceneSize.width / tileW)) + 2
         for i in 0..<count {
             let tile = SKSpriteNode(texture: TextureFactory.groundStrip(
-                key: "s\(stage.rawValue)", top: theme.groundTop,
+                key: "video", top: theme.groundTop,
                 mid: theme.groundMid, bottom: theme.groundBottom))
             tile.size = CGSize(width: tileW, height: ParallaxBackground.groundHeight)
             tile.anchorPoint = CGPoint(x: 0, y: 0)
@@ -328,6 +252,35 @@ final class ParallaxBackground: SKNode {
             tile.zPosition = -30
             addChild(tile)
             groundTiles.append(tile)
+        }
+    }
+
+    /// The dark TEAL SWAMP strip below the track (video): a solid band over
+    /// the lower ground, with lighter streak ellipses drifting on it.
+    private func buildSwamp() {
+        let tileW: CGFloat = 256
+        let count = Int(ceil(sceneSize.width / tileW)) + 2
+        for i in 0..<count {
+            let tile = SKSpriteNode(color: UIColor(hex: 0x0B2B31),
+                                    size: CGSize(width: tileW, height: 56))
+            tile.anchorPoint = CGPoint(x: 0, y: 0)
+            tile.position = CGPoint(x: CGFloat(i) * tileW, y: 0)
+            tile.zPosition = -29
+            addChild(tile)
+            swampTiles.append(tile)
+        }
+        let span = sceneSize.width + 500
+        for i in 0..<6 {
+            let streak = SKSpriteNode(texture: TextureFactory.softCircle())
+            streak.color = UIColor(hex: 0x11404A)
+            streak.colorBlendFactor = 1.0
+            streak.size = CGSize(width: CGFloat.random(in: 120...240), height: CGFloat.random(in: 7...12))
+            streak.position = CGPoint(x: span * CGFloat(i) / 6 + CGFloat.random(in: 0...120),
+                                      y: CGFloat.random(in: 8...44))
+            streak.alpha = 0.5
+            streak.zPosition = -28
+            addChild(streak)
+            drifters.append((streak, ParallaxBackground.groundSpeed, span))
         }
     }
 
@@ -341,7 +294,7 @@ final class ParallaxBackground: SKNode {
                               height: CGFloat.random(in: 54...84))
             fog.position = CGPoint(x: span * CGFloat(i) / CGFloat(count) + CGFloat.random(in: 0...140),
                                    y: ParallaxBackground.groundHeight - CGFloat.random(in: 2...26))
-            fog.alpha = CGFloat.random(in: 0.13...0.22)
+            fog.alpha = CGFloat.random(in: 0.10...0.17)
             fog.zPosition = -24
             addChild(fog)
             drifters.append((fog, ParallaxBackground.groundSpeed * 0.94 + CGFloat.random(in: 0...8), span))
@@ -365,15 +318,75 @@ final class ParallaxBackground: SKNode {
         }
     }
 
+    // MARK: - Trackside rocks
+
+    private func spawnRock() {
+        let isGemRock = rockCount % 2 == 1   // about every other rock
+        rockCount += 1
+        let node: SKSpriteNode
+        if let tex = SpriteTex.texture("rock") {
+            node = SKSpriteNode(texture: tex)
+            node.size = CGSize(width: 300, height: 300 * tex.size().height / tex.size().width)
+        } else {
+            node = SKSpriteNode(color: UIColor(hex: 0x565D66),
+                                size: CGSize(width: 300, height: 210))
+        }
+        node.anchorPoint = CGPoint(x: 0.5, y: 0)
+        node.position = CGPoint(x: sceneSize.width + 220, y: ParallaxBackground.groundHeight)
+        node.zPosition = -45
+        addChild(node)
+        let prop = RockProp(node: node)
+        if isGemRock {
+            // A cluster of green gems (total height ~64) on the rock's top.
+            let cluster = SKNode()
+            cluster.position = CGPoint(x: 0, y: node.size.height - 34)
+            for (gx, gy) in [(CGFloat(-40), CGFloat(0)), (CGFloat(0), CGFloat(16)), (CGFloat(40), CGFloat(0))] {
+                let gem = SKSpriteNode(texture: TextureFactory.gem())
+                gem.size = CGSize(width: 36, height: 45)
+                gem.position = CGPoint(x: gx, y: gy)
+                cluster.addChild(gem)
+            }
+            node.addChild(cluster)
+            prop.gemCluster = cluster
+        }
+        rocks.append(prop)
+    }
+
+    /// Shatters a gem rock's cluster (the rock itself stays as decor).
+    /// Called by GameScene when the cluster's HP runs out.
+    func shatterGemRock(_ prop: RockProp) {
+        prop.gemCluster?.removeFromParent()
+        prop.gemCluster = nil
+    }
+
+    private func updateRocks(dt: CGFloat) {
+        rockTimer -= dt
+        if rockTimer <= 0 {
+            spawnRock()
+            rockTimer = CGFloat.random(in: 25...40)
+        }
+        for prop in rocks {
+            prop.node.position.x -= ParallaxBackground.groundSpeed * dt
+        }
+        rocks.removeAll { prop in
+            if prop.node.position.x < -380 {
+                prop.node.removeFromParent()
+                return true
+            }
+            return false
+        }
+    }
+
     // MARK: - Per-frame
 
     func update(dt: CGFloat) {
         scrollTiles(starTiles, speed: starSpeed, dt: dt, tileWidth: sceneSize.width)
         scrollTiles(groundTiles, speed: ParallaxBackground.groundSpeed, dt: dt, tileWidth: 256)
-        scrollScenery(ridgeLayer, speed: ridgeSpeed, dt: dt) { CGFloat.random(in: 150...280) }
+        scrollTiles(swampTiles, speed: ParallaxBackground.groundSpeed, dt: dt, tileWidth: 256)
         scrollScenery(farLayer, speed: farSpeed, dt: dt) { self.scenerySpacing(far: true) }
         scrollScenery(midLayer, speed: midSpeed, dt: dt) { self.scenerySpacing(far: false) }
         scrollScenery(nearLayer, speed: nearSpeed, dt: dt) { self.scenerySpacing(far: false) }
+        updateRocks(dt: dt)
         for drifter in drifters {
             drifter.node.position.x -= drifter.speed * dt
             if drifter.node.frame.maxX < -50 {
