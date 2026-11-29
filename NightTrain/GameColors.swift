@@ -62,16 +62,16 @@ enum GameStage: Int, CaseIterable {
     case pineForest = 0
     case mistyMountains
     case hauntedHollow
-    case emberCanyon
-    case moonlitCoast
+    case backrooms
+    case trainEater
 
     var displayName: String {
         switch self {
         case .pineForest:     return "Pine Forest"
         case .mistyMountains: return "Misty Mountains"
         case .hauntedHollow:  return "Haunted Hollow"
-        case .emberCanyon:    return "Ember Canyon"
-        case .moonlitCoast:   return "Moonlit Coast"
+        case .backrooms:      return "Backrooms"
+        case .trainEater:     return "Train Eater"
         }
     }
 
@@ -80,6 +80,8 @@ enum GameStage: Int, CaseIterable {
         case .pineForest:     return "The night ride begins"
         case .mistyMountains: return "Cold peaks, thick fog"
         case .hauntedHollow:  return "Dead trees, pale moon"
+        case .backrooms:      return "Yellow halls that never end"
+        case .trainEater:     return "Something hungry rides the tunnel"
         }
     }
 }

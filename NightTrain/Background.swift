@@ -71,30 +71,32 @@ struct StageTheme {
                 groundBottom: UIColor(hex: 0x0D090E),
                 midColor: UIColor(hex: 0x100818),
                 swampColor: UIColor(hex: 0x160A24))
-        case .emberCanyon:
-            // Dusky ember canyon: burnt-orange horizon, dark ridge silhouettes.
+        case .backrooms:
+            // peanut.play's Backrooms reels: sickly yellow maze world —
+            // dark amber sky bands, olive-brown silhouettes, yellowed ground.
             return StageTheme(
-                skyTop: UIColor(hex: 0x140806), skyMid: UIColor(hex: 0x241009),
-                skyBand: UIColor(hex: 0x2E1408), skyHorizon: UIColor(hex: 0x3A1A0A),
-                farColor: UIColor(hex: 0x2A130B), nearColor: UIColor(hex: 0x0F0603),
+                skyTop: UIColor(hex: 0x141003), skyMid: UIColor(hex: 0x1F1804),
+                skyBand: UIColor(hex: 0x261E06), skyHorizon: UIColor(hex: 0x2E2308),
+                farColor: UIColor(hex: 0x241B06), nearColor: UIColor(hex: 0x0B0702),
+                scenery: .deadTrees,
+                mistColor: UIColor(hex: 0xE8D98A), mistAlpha: 0.04...0.08, mistCount: 4, mistSpread: 40,
+                groundTop: UIColor(hex: 0x4A3D22), groundMid: UIColor(hex: 0x2C2413),
+                groundBottom: UIColor(hex: 0x171106),
+                midColor: UIColor(hex: 0x181204),
+                swampColor: UIColor(hex: 0x241A05))
+        case .trainEater:
+            // peanut.play's Train Eater reels: a subway tunnel world —
+            // blue-black rock walls (mountain silhouettes), concrete ground.
+            return StageTheme(
+                skyTop: UIColor(hex: 0x020507), skyMid: UIColor(hex: 0x050B10),
+                skyBand: UIColor(hex: 0x071218), skyHorizon: UIColor(hex: 0x0A1A22),
+                farColor: UIColor(hex: 0x0A161D), nearColor: UIColor(hex: 0x020608),
                 scenery: .mountains,
-                mistColor: UIColor(hex: 0xE8B98A), mistAlpha: 0.03...0.07, mistCount: 4, mistSpread: 45,
-                groundTop: UIColor(hex: 0x4A3226), groundMid: UIColor(hex: 0x2C1D14),
-                groundBottom: UIColor(hex: 0x170D08),
-                midColor: UIColor(hex: 0x1C0D07),
-                swampColor: UIColor(hex: 0x331105))
-        case .moonlitCoast:
-            // Bright teal night coast: pale pines, sea strip below the track.
-            return StageTheme(
-                skyTop: UIColor(hex: 0x04101E), skyMid: UIColor(hex: 0x082036),
-                skyBand: UIColor(hex: 0x0A2942), skyHorizon: UIColor(hex: 0x0C3248),
-                farColor: UIColor(hex: 0x0A2436), nearColor: UIColor(hex: 0x04101A),
-                scenery: .pines,
-                mistColor: UIColor(hex: 0xBFE0E8), mistAlpha: 0.06...0.12, mistCount: 7, mistSpread: 70,
-                groundTop: UIColor(hex: 0x3E4442), groundMid: UIColor(hex: 0x242A28),
-                groundBottom: UIColor(hex: 0x101514),
-                midColor: UIColor(hex: 0x071A29),
-                swampColor: UIColor(hex: 0x0A3542))
+                mistColor: UIColor(hex: 0x9FC4D8), mistAlpha: 0.03...0.07, mistCount: 4, mistSpread: 45,
+                groundTop: UIColor(hex: 0x36393C), groundMid: UIColor(hex: 0x1E2124),
+                groundBottom: UIColor(hex: 0x0C0E10),
+                midColor: UIColor(hex: 0x060E13),
+                swampColor: UIColor(hex: 0x04141C))
         }
     }
 }

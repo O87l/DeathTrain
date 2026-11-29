@@ -107,7 +107,7 @@ final class GameStore: ObservableObject {
     /// Called when a stage's boss falls: unlocks the following stage.
     func unlockStage(after cleared: GameStage) {
         let nextRaw = cleared.rawValue + 1
-        if nextRaw <= GameStage.moonlitCoast.rawValue, nextRaw > unlockedStage.rawValue {
+        if nextRaw <= GameStage.trainEater.rawValue, nextRaw > unlockedStage.rawValue {
             unlockedStage = GameStage(rawValue: nextRaw) ?? unlockedStage
             saveProfile()
         }
