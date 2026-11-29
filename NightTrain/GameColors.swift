@@ -1,9 +1,9 @@
 import UIKit
 import SwiftUI
 
-/// The four hero colors (v4). Each color is a painted sprite taken from the
-/// source video's crew (blue / green / purple, plus mauve for the 4th seat) —
-/// see DESIGN-FROM-VIDEO.md. Persisted as rawValue in UserDefaults; values
+/// The four hero colors. v4.3 (user's order): DUSKY PRIMARY colors —
+/// blue / green / red / yellow — on the user's own creature; the case names
+/// and sprite file names are kept from v4, only the hues changed. Persisted as rawValue in UserDefaults; values
 /// saved by older versions (4...11) no longer resolve and safely fall back
 /// to the default (slateBlue) wherever the store decodes them.
 enum HeroColor: Int, CaseIterable {
@@ -14,10 +14,10 @@ enum HeroColor: Int, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .slateBlue: return "Slate Blue"
-        case .sageGreen: return "Sage Green"
-        case .violet:    return "Violet"
-        case .mauve:     return "Mauve"
+        case .slateBlue: return "Blue"
+        case .sageGreen: return "Green"
+        case .violet:    return "Red"
+        case .mauve:     return "Yellow"
         }
     }
 
@@ -35,10 +35,10 @@ enum HeroColor: Int, CaseIterable {
     /// and the procedural fallback hero).
     var hex: UInt32 {
         switch self {
-        case .slateBlue: return 0x476B9B
-        case .sageGreen: return 0x5E7A52
-        case .violet:    return 0x684C9C
-        case .mauve:     return 0x87596F
+        case .slateBlue: return 0x40537F
+        case .sageGreen: return 0x437C47
+        case .violet:    return 0x7F4447
+        case .mauve:     return 0x87774B
         }
     }
 

@@ -54,7 +54,7 @@ enum UpgradeKind: CaseIterable {
 /// top of the upgrade stats. Equipping one replaces the current weapon;
 /// there is no expiry timer.
 enum WeaponKind {
-    case rifle, scatter, rapid, cannon
+    case rifle, scatter, rapid, cannon, burst
 
     var displayName: String {
         switch self {
@@ -62,6 +62,7 @@ enum WeaponKind {
         case .scatter: return "SCATTERGUN"
         case .rapid:   return "RAPID FIRE"
         case .cannon:  return "HAND CANNON"
+        case .burst:   return "BURST ×3"
         }
     }
 
@@ -72,6 +73,7 @@ enum WeaponKind {
         case .scatter: return 1.8
         case .rapid:   return 0.45
         case .cannon:  return 2.2
+        case .burst:   return 1.5
         }
     }
 
@@ -82,6 +84,7 @@ enum WeaponKind {
         case .scatter: return 0.55
         case .rapid:   return 0.55
         case .cannon:  return 3.2
+        case .burst:   return 0.85
         }
     }
 }

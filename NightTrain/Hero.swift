@@ -13,6 +13,9 @@ final class HeroNode: SKNode {
     private let body: SKSpriteNode
     /// Rig holding the sprite + muzzle: flipped for facing, tilted for aim.
     private let rig = SKNode()
+    /// Posture wrapper around the rig: carries the prone rotation (v4.3)
+    /// while the rig keeps its bob, aim lean and recoil.
+    private let posture = SKNode()
     private let muzzleTip = SKNode()
     private var glint: SKSpriteNode!
     private var nameBackground: SKShapeNode?
@@ -73,7 +76,9 @@ final class HeroNode: SKNode {
         muzzleTip.addChild(glintSprite)
         glint = glintSprite
         rig.zPosition = 2
-        addChild(rig)
+        posture.addChild(rig)
+        posture.zPosition = 2
+        addChild(posture)
 
         startBobbing()
     }
@@ -134,6 +139,20 @@ final class HeroNode: SKNode {
         guard newFacing != facing else { return }
         facing = newFacing
         rig.xScale = newFacing
+        if isProne { posture.zRotation = -1.22 * newFacing }
+    }
+
+    /// Lying flat on the deck — in the video's final battle the crew lies
+    /// prone on the flatbed while the spider-train is on top of them (v4.3).
+    private(set) var isProne = false
+    func setProne(_ prone: Bool) {
+        guard prone != isProne else { return }
+        isProne = prone
+        posture.removeAction(forKey: "prone")
+        let action = SKAction.rotateToAngle(prone ? -1.22 * facing : 0,
+                                            duration: 0.28, shortestUnitArc: true)
+        action.timingMode = .easeOut
+        posture.run(action, withKey: "prone")
     }
 
     /// Current aim angle of the rifle (world space).

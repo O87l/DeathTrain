@@ -580,6 +580,11 @@ extension GameScene {
     /// up to 3.5s up there dealing 8 dmg/s, until 120 damage knocks it off
     /// (arc back + 0.8s stun) or it leaps back on its own. Minions pause
     /// spawning for the whole climb.
+    /// The whole crew drops prone / stands back up together (v4.3).
+    private func setAllHeroesProne(_ prone: Bool) {
+        for hero in heroes { hero.setProne(prone) }
+    }
+
     private func updateBoss(dt: Double) {
         guard let boss = boss else { return }
         let fdt = CGFloat(dt)
@@ -606,6 +611,7 @@ extension GameScene {
             if t >= 1 {
                 if boss.climbState == .leapingUp {
                     boss.climbState = .onTop
+                    setAllHeroesProne(true)
                     boss.topTimer = 0
                     boss.topDamageTaken = 0
                     boss.topDamageTick = 0
@@ -687,6 +693,7 @@ extension GameScene {
     /// re-arms the climb cooldown (9–12s). Used when its top timer ends and
     /// when fire knocks it off (see updateBullets).
     private func beginBossLeapBack(_ boss: BossNode) {
+        setAllHeroesProne(false)
         boss.climbState = .leapingBack
         boss.climbT = 0
         boss.climbFrom = boss.position
@@ -805,6 +812,15 @@ extension GameScene {
         case .rapid:
             fireBullet(from: muzzle, angle: angle,
                        damage: baseDamage * currentWeapon.damageMultiplier)
+        case .burst:
+            // Atlas's added weapon (v4.3, at the user's invitation): a tight
+            // three-round burst, faster and narrower than the scattergun.
+            for i in 0..<3 {
+                let spread = -0.035 + 0.035 * CGFloat(i)
+                fireBullet(from: muzzle, angle: angle + spread,
+                           damage: baseDamage * currentWeapon.damageMultiplier,
+                           speed: 1150)
+            }
         case .cannon:
             fireBullet(from: muzzle, angle: angle,
                        damage: baseDamage * currentWeapon.damageMultiplier,
@@ -978,6 +994,7 @@ extension GameScene {
         dropGem(at: boss.position, value: 60)
         boss.removeFromParent()
         self.boss = nil
+        setAllHeroesProne(false)
         // The chase is over: the train eases back to its normal position.
         trainGroup.removeAction(forKey: "bossShift")
         let back = SKAction.moveTo(x: 0, duration: 1.2)
@@ -993,7 +1010,7 @@ extension GameScene {
         guard weaponPickup == nil else { return }
         let chance = spider.kind == .tank ? 1.0 : 0.10
         guard Double.random(in: 0..<1) < chance else { return }
-        let kind = [WeaponKind.scatter, .rapid, .cannon].randomElement()!
+        let kind = [WeaponKind.scatter, .rapid, .cannon, .burst].randomElement()!
         weaponPickupKind = kind
         weaponPickupAge = 0
         let pickup = buildWeaponPickup(kind: kind)
