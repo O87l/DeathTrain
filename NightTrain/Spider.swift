@@ -82,9 +82,6 @@ final class SpiderNode: SKNode {
             tintColor = UIColor(hex: 0xCFFFC8); tintBlend = 0.25
             barWidth = 54; scuttleDuration = 0.18
         }
-        self.tintColor = tintColor
-        self.tintBlend = tintBlend
-
         // Body sprite. Its bottom (leg tips) sits at −radius from the node
         // origin, matching the v3 visual footprint.
         let displaySize: CGSize
