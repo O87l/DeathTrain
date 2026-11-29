@@ -172,7 +172,7 @@ final class GameScene: SKScene {
 
         registerAppStateObservers()
         if demoMode { applyDemoSetup() }
-        startWave(demoMode ? 4 : 1)
+        startWave(demoMode ? 5 : 1)
     }
 
     /// Demo mode starts at wave 4 with the armoured form already granted
