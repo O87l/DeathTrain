@@ -43,9 +43,9 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install booted build/dd/Build/Products/Debug-iphonesimulator/NightTrain.app
           xcrun simctl launch booted com.abddev.nighttrain -demoAutoplay
-          sleep 12
+          sleep 7
           xcrun simctl io booted screenshot shot1.png
-          sleep 38
+          sleep 22
           xcrun simctl io booted screenshot shot2.png
           sleep 50
           xcrun simctl io booted screenshot shot3.png
