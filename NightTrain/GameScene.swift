@@ -466,7 +466,9 @@ extension GameScene {
     private func buildJumpButton() {
         let button = SKNode()
         button.name = "btn_jump"
-        button.position = CGPoint(x: size.width - 64, y: 78)
+        // y=118: aspectFill crops ~68pt at the bottom on tall phones —
+        // at y=78 the circle's bottom was cut off in the v4.4 screenshots.
+        button.position = CGPoint(x: size.width - 64, y: 118)
         button.zPosition = 190
         let circle = SKShapeNode(circleOfRadius: 34)
         circle.fillColor = UIColor.black.withAlphaComponent(0.45)
