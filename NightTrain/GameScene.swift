@@ -307,9 +307,27 @@ final class GameScene: SKScene {
         let spider = SpiderNode(kind: kind, hp: hp,
                                 speed: waveSpiderSpeed * speedScale * CGFloat.random(in: 0.92...1.08))
         spider.zPosition = 5
+        // v5: attack from EVERY direction — front (right), behind (left),
+        // above (webbers anywhere over the train), and leapers arcing in.
+        let roll = Double.random(in: 0..<1)
+        if kind != .webber && kind != .spitter && roll < 0.28 {
+            spider.fromLeft = true
+            spider.biteX = 150
+            spider.position = CGPoint(x: -90 - CGFloat.random(in: 0...140), y: GameScene.spiderGroundY)
+            spider.xScale = -1
+            worldNode.addChild(spider); spiders.append(spider); return
+        }
+        if kind != .webber && kind != .tank && roll > 0.86 {
+            spider.leaping = true
+            spider.fromLeft = Bool.random()
+            spider.biteX = spider.fromLeft ? 170 : 760
+            spider.position = CGPoint(x: spider.fromLeft ? -70 : 1420, y: GameScene.spiderGroundY)
+            if spider.fromLeft { spider.xScale = -1 }
+            worldNode.addChild(spider); spiders.append(spider); return
+        }
         switch kind {
         case .webber:
-            spider.position = CGPoint(x: CGFloat.random(in: 860...1260), y: 800)
+            spider.position = CGPoint(x: CGFloat.random(in: 180...1260), y: 800)
             worldNode.addChild(spider)
             spiders.append(spider)
             let line = SKShapeNode()
@@ -338,7 +356,12 @@ final class GameScene: SKScene {
         // Minions still pour in from the front (right), even though their
         // master now chases from behind.
         let spider = SpiderNode(kind: .crawler, hp: waveSpiderHP * 0.8, speed: waveSpiderSpeed + 6)
-        spider.position = CGPoint(x: 1420 + CGFloat.random(in: 0...120), y: GameScene.spiderGroundY)
+        if Bool.random() {
+            spider.fromLeft = true; spider.biteX = 150; spider.xScale = -1
+            spider.position = CGPoint(x: -90 - CGFloat.random(in: 0...120), y: GameScene.spiderGroundY)
+        } else {
+            spider.position = CGPoint(x: 1420 + CGFloat.random(in: 0...120), y: GameScene.spiderGroundY)
+        }
         spider.gemValue = 1
         spider.zPosition = 5
         worldNode.addChild(spider)
@@ -594,10 +617,29 @@ extension GameScene {
                 let biteLine = spider.biteX + trainGroup.position.x
                 if spider.kind == .spitter && spider.position.x <= spider.stopX {
                     spider.state = .ranged
+                } else if spider.fromLeft {
+                    // Charging in from behind the train.
+                    if spider.position.x < biteLine - 1 {
+                        spider.position.x += spider.moveSpeed * (spider.leaping ? 1.7 : 1.0) * fdt
+                        if spider.leaping {
+                            spider.leapPhase += dt * 5.2
+                            spider.position.y = GameScene.spiderGroundY + abs(CGFloat(sin(spider.leapPhase))) * 120
+                        } else if spider.kind == .speeder {
+                            spider.zigzagPhase += dt * 9
+                            spider.position.y = GameScene.spiderGroundY + CGFloat(sin(spider.zigzagPhase)) * 9
+                        }
+                        if spider.position.x >= biteLine {
+                            spider.position.x = biteLine
+                            spider.position.y = GameScene.spiderGroundY
+                            spider.state = .biting
+                        }
+                    } else { spider.state = .biting }
                 } else if spider.position.x > biteLine + 1 {
-                    spider.position.x -= spider.moveSpeed * fdt
-                    if spider.kind == .speeder {
-                        // Weave up and down while charging in
+                    spider.position.x -= spider.moveSpeed * (spider.leaping ? 1.7 : 1.0) * fdt
+                    if spider.leaping {
+                        spider.leapPhase += dt * 5.2
+                        spider.position.y = GameScene.spiderGroundY + abs(CGFloat(sin(spider.leapPhase))) * 120
+                    } else if spider.kind == .speeder {
                         spider.zigzagPhase += dt * 9
                         spider.position.y = GameScene.spiderGroundY + CGFloat(sin(spider.zigzagPhase)) * 9
                     }
@@ -619,7 +661,7 @@ extension GameScene {
             case .biting:
                 // If the train surged or slid away (boss chase), the spider
                 // walks back into biting range instead of chewing thin air.
-                if spider.position.x > spider.biteX + trainGroup.position.x + 30 {
+                if abs(spider.position.x - (spider.biteX + trainGroup.position.x)) > 30 {
                     spider.state = .crawling
                 } else {
                     spider.biteTimer += dt
@@ -1238,6 +1280,7 @@ extension GameScene {
             // Stage boss down: bonus gems, unlock the next stage, show the
             // stage-clear (or victory) panel instead of the upgrade panel.
             gems += 25
+            AudioEngine.shared.win()
             hud.setGems(gems)
             onStageCleared?(stage)
             if stage == .doorsArchives {
@@ -1451,6 +1494,7 @@ extension GameScene {
     }
 
     private func gameOver() {
+        AudioEngine.shared.lose()
         phase = .gameOver
         trainHP = 0
         hud.setTrainHP(current: 0, max: stats.maxTrainHP)

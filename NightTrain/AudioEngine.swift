@@ -86,6 +86,8 @@ final class AudioEngine {
         pools["death"] = makePool(name: "death", count: 3)
         pools["roar"] = makePool(name: "roar", count: 1)
         pools["click"] = makePool(name: "click", count: 2)
+        pools["win"] = makePool(name: "win", count: 1)
+        pools["lose"] = makePool(name: "lose", count: 1)
     }
 
     private func makePool(name: String, count: Int) -> [AVAudioPlayer] {
@@ -131,6 +133,8 @@ final class AudioEngine {
     func death() { play("death") }
     func roar() { play("roar") }
     func click() { play("click") }
+    func win() { play("win") }
+    func lose() { play("lose") }
 }
 
 /// Non-audio persisted settings read by the SpriteKit side.

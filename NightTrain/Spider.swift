@@ -26,6 +26,11 @@ final class SpiderNode: SKNode {
     var biteDamage: Double = 4
     var biteTimer: Double = 0
     var gemValue: Int = 1
+    /// v5 stage-1 polish: enemies attack from every side, not one lane.
+    var fromLeft = false
+    var leaping = false
+    var leapPhase: Double = 0
+    var leapBaseY: CGFloat = 206
 
     /// Spitter only: where it halts to lob venom, and its spit cooldown timer.
     var stopX: CGFloat = 1020
