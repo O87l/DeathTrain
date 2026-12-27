@@ -16,6 +16,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Unpack v5 source and commit it
+        run: |
+          set -e
+          if [ -f DeathTrain-v5-stage1-source.zip ]; then
+            rm -rf NightTrain NightTrain.xcodeproj sprite-src .github DESIGN-FROM-VIDEO.md README.md
+            unzip -o DeathTrain-v5-stage1-source.zip
+            rm -f DeathTrain-v5-stage1-source.zip
+            rm -rf __MACOSX
+            find . -name .DS_Store -delete
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A -- ':!.github'
+            git commit -m "DeathTrain v5 stage1 source"
+            git push origin HEAD:main
+          fi
+
       - name: Show Xcode version
         run: xcodebuild -version
 
@@ -54,4 +70,4 @@ jobs:
           TAG="v1.0-build${{ github.run_number }}"
           gh release create "$TAG" DeathTrain.ipa \
             --title "Death Train $TAG" \
-            --notes "Death Train — unsigned IPA build ${{ github.run_number }}. Sign it with your own certificate (Lube / iStore) to install."
+            --notes "Death Train — unsigned IPA build ${{ github.run_number }}. Sign it with your own certificate (e.g. Sideloadly / AltStore)."
